@@ -19,7 +19,7 @@ import java.net.URL;
  * dartextools.com uzerinden surum/erisim kontrolu.
  *
  * dartextools.com'a konulacak her program icin ortak kural: siteye konulmadan once guncelleme
- * uyarisi ve lisans/erisim kontrolu yuklu olsun. Bu sinif o kuralin bu uygulamadaki (Aile Ekrani)
+ * uyarisi ve lisans/erisim kontrolu yuklu olsun. Bu sinif o kuralin bu uygulamadaki (Dartex Aile Ekrani)
  * karsiligi: dartextools.com'da asagidaki JSON dosyasi yayinlandiginda calismaya baslar, siteye
  * henuz konulmadiysa (dosya yoksa / internet yoksa) sessizce atlanir ve uygulama normal calismaya
  * devam eder - yani site hazir olmadan uygulamayi hicbir sekilde kitlemez.

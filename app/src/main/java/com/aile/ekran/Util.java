@@ -12,14 +12,14 @@ class Util {
         NotificationManager nm = (NotificationManager) c.getSystemService(Context.NOTIFICATION_SERVICE);
         if (nm.getNotificationChannel(CHANNEL) == null) {
             nm.createNotificationChannel(
-                    new NotificationChannel(CHANNEL, "Aile Ekranı", NotificationManager.IMPORTANCE_LOW));
+                    new NotificationChannel(CHANNEL, "Dartex Aile Ekranı", NotificationManager.IMPORTANCE_LOW));
         }
     }
 
     static Notification notif(Context c, String text) {
         ensureChannel(c);
         return new Notification.Builder(c, CHANNEL)
-                .setContentTitle("Aile Ekranı")
+                .setContentTitle("Dartex Aile Ekranı")
                 .setContentText(text)
                 .setSmallIcon(R.drawable.ic_app)
                 .setOngoing(true)

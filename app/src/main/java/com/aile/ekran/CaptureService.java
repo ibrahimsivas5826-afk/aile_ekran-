@@ -66,7 +66,7 @@ public class CaptureService extends Service {
 
         // Kilit servisiyle (id=1) AYNI bildirim kimliğini kullanıyoruz: telefonda tek bildirim görünsün,
         // iki ayrı bildirim yerine. Bu servis durunca onDestroy() altta yatan bildirimi geri yükler.
-        Notification n = Util.notif(this, "Aile Ekranı: ekran paylaşılıyor");
+        Notification n = Util.notif(this, "Dartex Aile Ekranı: ekran paylaşılıyor");
         if (Build.VERSION.SDK_INT >= 29) {
             startForeground(1, n, ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PROJECTION);
         } else {
@@ -242,7 +242,7 @@ public class CaptureService extends Service {
         try {
             if ("child".equals(Config.mode(this))) {
                 NotificationManager nm = (NotificationManager) getSystemService(NOTIFICATION_SERVICE);
-                nm.notify(1, Util.notif(this, "Aile Ekranı çalışıyor"));
+                nm.notify(1, Util.notif(this, "Dartex Aile Ekranı çalışıyor"));
             }
         } catch (Exception ignored) {
         }

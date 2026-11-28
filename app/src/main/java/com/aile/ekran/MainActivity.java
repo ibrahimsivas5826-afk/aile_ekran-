@@ -80,7 +80,7 @@ public class MainActivity extends Activity {
         sv.addView(root);
 
         TextView title = new TextView(this);
-        title.setText("Aile Ekranı");
+        title.setText("Dartex Aile Ekranı");
         title.setTextSize(26);
         root.addView(title);
 
@@ -392,7 +392,7 @@ public class MainActivity extends Activity {
             i.setComponent(new ComponentName("com.miui.securitycenter",
                     "com.miui.permcenter.autostart.AutoStartManagementActivity"));
             startActivity(i);
-            Toast.makeText(this, "Açılan listede hem Aile Ekranı'nı hem Tailscale'i bul ve ikisini de aç.",
+            Toast.makeText(this, "Açılan listede hem Dartex Aile Ekranı'nı hem Tailscale'i bul ve ikisini de aç.",
                     Toast.LENGTH_LONG).show();
         } catch (Exception e) {
             try {

@@ -22,7 +22,7 @@
         android:name=".App"
         android:allowBackup="false"
         android:icon="@drawable/ic_app"
-        android:label="Aile Ekranı"
+        android:label="Dartex Aile Ekranı"
         android:theme="@android:style/Theme.Material.Light.NoActionBar"
         android:usesCleartextTraffic="true">
 

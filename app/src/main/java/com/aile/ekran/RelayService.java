@@ -97,7 +97,7 @@ public class RelayService extends Service {
     public void onCreate() {
         super.onCreate();
         loadCalls();
-        Notification n = Util.notif(this, "Aile Ekranı çalışıyor");
+        Notification n = Util.notif(this, "Dartex Aile Ekranı çalışıyor");
         if (Build.VERSION.SDK_INT >= 34) {
             startForeground(3, n, ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE);
         } else {
@@ -224,7 +224,7 @@ public class RelayService extends Service {
             }
 
             if (path.equals("/")) {
-                text(out, 200, "Aile Ekrani sunucusu calisiyor");
+                text(out, 200, "Dartex Aile Ekrani sunucusu calisiyor");
                 return;
             }
             String expected = Config.key(this);
