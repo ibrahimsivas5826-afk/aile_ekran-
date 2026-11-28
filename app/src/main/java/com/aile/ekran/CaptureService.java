@@ -1,6 +1,7 @@
 package com.aile.ekran;
 
 import android.app.Notification;
+import android.app.NotificationManager;
 import android.app.Service;
 import android.content.Context;
 import android.content.Intent;
@@ -63,11 +64,13 @@ public class CaptureService extends Service {
         }
         if (alive) return START_NOT_STICKY;
 
-        Notification n = Util.notif(this, "Ekran ebeveynle paylaşılabilir durumda");
+        // Kilit servisiyle (id=1) AYNI bildirim kimliğini kullanıyoruz: telefonda tek bildirim görünsün,
+        // iki ayrı bildirim yerine. Bu servis durunca onDestroy() altta yatan bildirimi geri yükler.
+        Notification n = Util.notif(this, "Aile Ekranı: ekran paylaşılıyor");
         if (Build.VERSION.SDK_INT >= 29) {
-            startForeground(2, n, ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PROJECTION);
+            startForeground(1, n, ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PROJECTION);
         } else {
-            startForeground(2, n);
+            startForeground(1, n);
         }
 
         try {
@@ -234,6 +237,15 @@ public class CaptureService extends Service {
         }
         if (thread != null) thread.quitSafely();
         uploader.shutdownNow();
+        // Paylaşılan bildirim (id=1) bu servis durunca sistemde otomatik kapanabilir; kilit servisi
+        // hâlâ çalışıyorsa (çocuk modundaysak) onun bildirimini hemen geri koy ki bildirim kaybolmasın.
+        try {
+            if ("child".equals(Config.mode(this))) {
+                NotificationManager nm = (NotificationManager) getSystemService(NOTIFICATION_SERVICE);
+                nm.notify(1, Util.notif(this, "Aile Ekranı çalışıyor"));
+            }
+        } catch (Exception ignored) {
+        }
         super.onDestroy();
     }
 

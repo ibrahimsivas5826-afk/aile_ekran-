@@ -29,7 +29,7 @@ public class UnlockService extends Service {
     @Override
     public void onCreate() {
         super.onCreate();
-        Notification n = Util.notif(this, "Telefon açılınca ebeveyne haber verilir");
+        Notification n = Util.notif(this, "Aile Ekranı çalışıyor");
         if (Build.VERSION.SDK_INT >= 34) {
             startForeground(1, n, ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE);
         } else {

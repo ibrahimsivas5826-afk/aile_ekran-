@@ -275,8 +275,16 @@ public class MainActivity extends Activity {
                     openAutostartSettings();
                 }
             }));
-            actions.addView(label("Sonra: telefonun Son Uygulamalar ekranında bu uygulamanın kartına "
-                    + "uzun bas ve kilit simgesine dokun. Bu adımı ayarlardan otomatik açamıyoruz, elle yapılması gerekiyor."));
+            actions.addView(btn("Tailscale ayarlarını aç (pil/arka plan)", new View.OnClickListener() {
+                @Override
+                public void onClick(View v) {
+                    openAppInfo(TailscaleHelper.PKG);
+                }
+            }));
+            actions.addView(label("Önemli: bağlantının kopmaması için YUKARIDAKİ İKİ AYARI hem bu uygulama "
+                    + "hem de Tailscale için yapman gerekiyor — \"Otomatik başlatma\" listesinde Tailscale'i de bul ve aç. "
+                    + "Sonra: Son Uygulamalar ekranında hem bu uygulamayı hem Tailscale'i kilitle (kilit simgesi). "
+                    + "Bu son adım ayarlardan otomatik açılamıyor, elle yapılması gerekiyor."));
         } else if ("parent".equals(mode)) {
             actions.addView(btn("İzinleri ver (bildirim ve pil)", new View.OnClickListener() {
                 @Override
@@ -308,6 +316,21 @@ public class MainActivity extends Activity {
                     startActivity(new Intent(MainActivity.this, CallLogActivity.class));
                 }
             }));
+            actions.addView(btn("Otomatik başlatma ekranını aç (Xiaomi)", new View.OnClickListener() {
+                @Override
+                public void onClick(View v) {
+                    openAutostartSettings();
+                }
+            }));
+            actions.addView(btn("Tailscale ayarlarını aç (pil/arka plan)", new View.OnClickListener() {
+                @Override
+                public void onClick(View v) {
+                    openAppInfo(TailscaleHelper.PKG);
+                }
+            }));
+            actions.addView(label("Bağlantı kopuyorsa bu telefonda da yukarıdaki iki ayarı yap ve Son "
+                    + "Uygulamalar ekranında hem bu uygulamayı hem Tailscale'i kilitle — ikisi de her iki telefonda "
+                    + "arka planda açık kalmalı."));
         }
     }
 
@@ -365,7 +388,8 @@ public class MainActivity extends Activity {
             i.setComponent(new ComponentName("com.miui.securitycenter",
                     "com.miui.permcenter.autostart.AutoStartManagementActivity"));
             startActivity(i);
-            Toast.makeText(this, "Açılan listede Aile Ekranı'nı bul ve aç.", Toast.LENGTH_LONG).show();
+            Toast.makeText(this, "Açılan listede hem Aile Ekranı'nı hem Tailscale'i bul ve ikisini de aç.",
+                    Toast.LENGTH_LONG).show();
         } catch (Exception e) {
             try {
                 startActivity(new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
@@ -375,6 +399,18 @@ public class MainActivity extends Activity {
             } catch (Exception e2) {
                 Toast.makeText(this, "Ayarlar açılamadı: " + e2.getMessage(), Toast.LENGTH_LONG).show();
             }
+        }
+    }
+
+    /** Verilen paketin (örn. Tailscale) uygulama bilgisi ekranını açar; oradan pil/arka plan izinleri
+     * elle kontrol edilebilir. Kendi iznimiz olmayan bir uygulama için tek güvenilir genel yol budur. */
+    private void openAppInfo(String pkg) {
+        try {
+            startActivity(new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:" + pkg)));
+            Toast.makeText(this, "Açılan sayfada Pil > Kısıtlama yok seç ve diğer izinlere bak.",
+                    Toast.LENGTH_LONG).show();
+        } catch (Exception e) {
+            Toast.makeText(this, "Ayarlar açılamadı: " + e.getMessage(), Toast.LENGTH_LONG).show();
         }
     }
 

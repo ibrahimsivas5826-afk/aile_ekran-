@@ -6,7 +6,7 @@ import android.net.Uri;
 
 /** Tailscale uygulamasıyla ilgili yardımcılar: kurulu mu, aç/kur, authkey ile sessizce ağa katıl. */
 class TailscaleHelper {
-    private static final String PKG = "com.tailscale.ipn";
+    static final String PKG = "com.tailscale.ipn";
 
     static boolean isInstalled(Context c) {
         return c.getPackageManager().getLaunchIntentForPackage(PKG) != null;

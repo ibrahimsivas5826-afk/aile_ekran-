@@ -97,7 +97,7 @@ public class RelayService extends Service {
     public void onCreate() {
         super.onCreate();
         loadCalls();
-        Notification n = Util.notif(this, "Çocuğun telefonundan haber bekleniyor");
+        Notification n = Util.notif(this, "Aile Ekranı çalışıyor");
         if (Build.VERSION.SDK_INT >= 34) {
             startForeground(3, n, ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE);
         } else {
