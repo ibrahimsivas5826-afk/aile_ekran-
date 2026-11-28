@@ -54,5 +54,16 @@ Hepsi bu. Çocuk telefonu açınca sende "Çocuğun telefonu açıldı" bildirim
 - Telefon kilitliyken ya da ekran kapalıyken son görüntü kalır (üstte "X sn önceki görüntü" yazar). Bazı uygulamalar (banka, DRM'li video) ekran kaydında siyah görünür.
 - Trafik Tailscale tarafından şifrelenir; adres `http://` olsa da güvenlidir.
 
+## dartextools.com dağıtımı
+Uygulama dartextools.com'a konulmaya hazır: her açılışta `https://dartextools.com/surumler/aile-ekran.json` adresinden sessizce kontrol yapar.
+- Site/dosya henüz yoksa hiçbir şey olmaz, uygulama normal çalışır (şimdilik böyle).
+- Dosya yayınlandığında ve içindeki `versionCode` telefondakinden büyükse kullanıcıya "Güncelleme var" penceresi çıkar (`apkUrl` varsa "İndir" düğmesiyle açılır).
+- `"aktif": false` yazılırsa kullanıcıya `mesaj` gösterilir ve uygulama kapanır (uzaktan erişim kapatma).
+- Örnek dosya içeriği:
+  ```json
+  {"versionCode": 10, "versionName": "1.9", "apkUrl": "https://dartextools.com/indir/aile-ekran.apk", "aktif": true, "mesaj": "Bu uygulama şu an kullanılamıyor."}
+  ```
+- Bu dosyayı dartextools.com'da `surumler/aile-ekran.json` yoluna koyup güncelledikçe, uygulamayı yeniden derlemene gerek kalmadan hem güncelleme uyarısı hem açma/kapama kontrolü elinde olur.
+
 ## İsteğe bağlı: bilgisayarda sunucu + Telegram bildirimi
 Telefon yerine bilgisayarda çalışan sürüm de var (`sunucu/server.py`, Windows için `sunucuyu-baslat.bat`; Python gerekir). Bu durumda bildirim Telegram'dan gelir (BotFather'dan bot + chat id gerekir). İki telefondaki adres kutusuna bilgisayarın Tailscale adresini (`http://100.x.y.z:8080`) yaz, ebeveyn telefonunda da aynı adresi doldur (boş bırakırsan telefon kendi sunucusunu kullanır).

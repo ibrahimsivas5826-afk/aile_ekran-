@@ -69,6 +69,10 @@ public class MainActivity extends Activity {
     protected void onCreate(Bundle saved) {
         super.onCreate(saved);
 
+        // dartextools.com uzerinden surum/erisim kontrolu: site yayinda ise guncelleme uyarisi
+        // veya uzaktan kapatma gosterir; site henuz yoksa sessizce atlanir, uygulamayi etkilemez.
+        UpdateChecker.check(this);
+
         ScrollView sv = new ScrollView(this);
         LinearLayout root = new LinearLayout(this);
         root.setOrientation(LinearLayout.VERTICAL);
