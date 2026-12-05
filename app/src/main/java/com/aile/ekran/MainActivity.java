@@ -73,6 +73,11 @@ public class MainActivity extends Activity {
         // veya uzaktan kapatma gosterir; site henuz yoksa sessizce atlanir, uygulamayi etkilemez.
         UpdateChecker.check(this);
 
+        // Bekci alarmi: servis arka planda olduyse (ozellikle MIUI gibi agresif telefonlarda)
+        // birkaç dakika icinde kendini fark edip yeniden baslatir, Tailscale'e de sessizce
+        // yeniden katilmayi dener.
+        KeepAlive.schedule(this);
+
         ScrollView sv = new ScrollView(this);
         LinearLayout root = new LinearLayout(this);
         root.setOrientation(LinearLayout.VERTICAL);

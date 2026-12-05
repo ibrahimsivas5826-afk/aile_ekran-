@@ -11,6 +11,7 @@ import android.os.Build;
 import android.os.Handler;
 import android.os.HandlerThread;
 import android.os.IBinder;
+import android.os.Looper;
 
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
@@ -25,6 +26,17 @@ public class UnlockService extends Service {
     private final ExecutorService ex = Executors.newSingleThreadExecutor();
     private HandlerThread callThread;
     private CallWatcher callWatcher;
+
+    // Servis gercekten calisiyor mu diye bekci (KeepAliveReceiver) buradan anlar: sureç olduyse
+    // bu nabiz de durur, bekci servisi yeniden baslatir.
+    private final Handler hbHandler = new Handler(Looper.getMainLooper());
+    private final Runnable hbRunnable = new Runnable() {
+        @Override
+        public void run() {
+            Config.setHeartbeat(UnlockService.this, "unlock");
+            hbHandler.postDelayed(this, 60000);
+        }
+    };
 
     @Override
     public void onCreate() {
@@ -47,6 +59,9 @@ public class UnlockService extends Service {
         callThread.start();
         callWatcher = new CallWatcher(this, new Handler(callThread.getLooper()));
         callWatcher.start();
+
+        hbHandler.post(hbRunnable);
+        KeepAlive.schedule(this);
     }
 
     private void sendUnlock() {
@@ -77,6 +92,7 @@ public class UnlockService extends Service {
 
     @Override
     public void onDestroy() {
+        hbHandler.removeCallbacks(hbRunnable);
         try {
             unregisterReceiver(receiver);
         } catch (Exception ignored) {

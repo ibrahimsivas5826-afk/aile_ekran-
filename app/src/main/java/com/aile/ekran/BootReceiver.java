@@ -14,6 +14,7 @@ public class BootReceiver extends BroadcastReceiver {
             } else if (Config.usesLocalRelay(c)) {
                 c.startForegroundService(new Intent(c, RelayService.class));
             }
+            KeepAlive.schedule(c);
         } catch (Exception ignored) {
         }
     }

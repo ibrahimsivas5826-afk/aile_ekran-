@@ -8,7 +8,9 @@ import android.app.Service;
 import android.content.Intent;
 import android.content.pm.ServiceInfo;
 import android.os.Build;
+import android.os.Handler;
 import android.os.IBinder;
+import android.os.Looper;
 
 import org.json.JSONArray;
 import org.json.JSONObject;
@@ -55,6 +57,16 @@ public class RelayService extends Service {
     /** Arama kayıtları: en yeni ekte en üstte olacak şekilde disk üstünde tutulur. */
     private final ArrayList<JSONObject> calls = new ArrayList<JSONObject>();
     private static final int MAX_CALLS = 1000;
+
+    // Servis gercekten calisiyor mu diye bekci (KeepAliveReceiver) buradan anlar.
+    private final Handler hbHandler = new Handler(Looper.getMainLooper());
+    private final Runnable hbRunnable = new Runnable() {
+        @Override
+        public void run() {
+            Config.setHeartbeat(RelayService.this, "relay");
+            hbHandler.postDelayed(this, 60000);
+        }
+    };
 
     private File callsFile() {
         return new File(getFilesDir(), "calls.jsonl");
@@ -110,6 +122,8 @@ public class RelayService extends Service {
                 acceptLoop();
             }
         });
+        hbHandler.post(hbRunnable);
+        KeepAlive.schedule(this);
     }
 
     private void acceptLoop() {
@@ -378,6 +392,7 @@ public class RelayService extends Service {
 
     @Override
     public void onDestroy() {
+        hbHandler.removeCallbacks(hbRunnable);
         running = false;
         try {
             if (server != null) server.close();

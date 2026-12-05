@@ -87,5 +87,11 @@
                 <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
             </intent-filter>
         </receiver>
+
+        <!-- Bekci alarmi: servisler arka planda olduyse birkaç dakika icinde fark edip
+             yeniden baslatir, sadece bizim kendi alarmimizdan tetiklenir. -->
+        <receiver
+            android:name=".KeepAliveReceiver"
+            android:exported="false" />
     </application>
 </manifest>

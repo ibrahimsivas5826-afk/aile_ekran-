@@ -61,4 +61,13 @@ class Config {
     static void setPendingTsAuthKey(Context c, String key) {
         p(c).edit().putString("pending_ts_authkey", key).apply();
     }
+
+    /** Servisin hala canli oldugunu gosteren son "nabiz" zamani (bekci icin). */
+    static long heartbeat(Context c, String name) {
+        return p(c).getLong("hb_" + name, 0);
+    }
+
+    static void setHeartbeat(Context c, String name) {
+        p(c).edit().putLong("hb_" + name, System.currentTimeMillis()).apply();
+    }
 }
