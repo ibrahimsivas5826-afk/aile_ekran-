@@ -51,6 +51,7 @@ Aynı ebeveyn telefonuna 2-3 (ya da daha fazla) çocuk telefonu bağlayabilirsin
 Hepsi bu. Çocuk telefonu açılınca sende o telefonun adıyla bir bildirim çıkar; dokununca o telefonun canlı ekranı gelir. Senin telefonunda uygulamayı açınca da doğrudan cihaz listesi açılır.
 
 ## Bilmen gerekenler
+- Çocuğun telefonu, ekran paylaşımı kapalıyken bile sunucuya ~15 saniyede bir küçük bir "buradayım" sinyali gönderir; "Cihazlar" ekranındaki yeşil/gri nokta bu sinyale göre güncellenir. Yani ekran paylaşımını açmasan da bağlı olup olmadığını görebilirsin — artık sadece birkaç saniye sinyal gelmedi diye "bağlı değil" görünüp hemen geri dönmez.
 - Erişim koduyla otomatik Tailscale katılımı, Tailscale'in resmi olarak desteklemediği bir yöntemle çalışır; her zaman garanti değildir. Çalışmazsa tek yapman gereken Tailscale'i açıp çocuğun telefonunda da aynı hesapla elle giriş yapmaktır (bir kere yapılır, sonra kalıcıdır).
 - Senin telefonunda uygulama ve Tailscale açık kalmalı (kalıcı bir "Dartex Aile Ekranı" bildirimi görürsün). Telefon kapalı ya da internetsizken çocuğun açılış olayları yaklaşık 2 dakika denenir, sonra düşer.
 - Çocuğun telefonunda uygulama simgesi, "Dartex Aile Ekranı" bildirimi, Tailscale'in VPN anahtarı ve Android'in ekran paylaşım göstergesi görünür. Gizlenemez; çocuğa söylemen en doğrusu.

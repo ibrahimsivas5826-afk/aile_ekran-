@@ -10,8 +10,8 @@ android {
         applicationId "com.aile.ekran"
         minSdk 26
         targetSdk 34
-        versionCode 15
-        versionName "1.14"
+        versionCode 16
+        versionName "1.15"
     }
 
     // Sabit imza anahtarı: her derlemede aynı imza çıksın diye (yoksa Android

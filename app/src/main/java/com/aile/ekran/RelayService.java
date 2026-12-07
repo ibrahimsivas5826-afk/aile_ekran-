@@ -43,6 +43,10 @@ public class RelayService extends Service {
     static final int PORT = 8080;
     static volatile boolean running = false;
     private static final String ALERT = "aile_uyari";
+    /** Çocuk telefonu bu süre içinde bir şey (ping/kare/olay) gönderdiyse "bağlı" sayılır. Çocuk telefonu
+     * her ~15 sn'de bir sinyal gönderiyor (UnlockService.pingLoop); birkaç ping kaybolsa bile durumun
+     * "bağlı değil"e düşüp hemen geri gelmesini (titreşmeyi) önlemek için eşik geniş tutuluyor. */
+    private static final long ONLINE_WINDOW_MS = 40000;
 
     private ServerSocket server;
     private final ExecutorService pool = Executors.newCachedThreadPool();
@@ -304,6 +308,13 @@ public class RelayService extends Service {
                 d.lastSeen = now;
                 text(out, 200, (now - d.watchSeen < 8000) ? "1" : "0");
 
+            } else if (path.equals("/ping")) {
+                // Çocuk telefonu ekran paylaşımı kapalıyken de ~15 sn'de bir buraya uğrar; tek amacı
+                // "bağlı" durumunu taze tutmak (ekran paylaşımı açık değilse başka hiçbir istek gelmez).
+                Dev d = dev(deviceHeader);
+                d.lastSeen = now;
+                text(out, 200, "ok");
+
             } else if (path.equals("/frame") && method.equals("GET")) {
                 long since = 0;
                 String deviceParam = "";
@@ -338,7 +349,7 @@ public class RelayService extends Service {
                 }
                 long t2 = System.currentTimeMillis();
                 d.watchSeen = t2;
-                String child = (t2 - d.lastSeen < 10000) ? "1" : "0";
+                String child = (t2 - d.lastSeen < ONLINE_WINDOW_MS) ? "1" : "0";
                 if (f == null || sq <= since) {
                     respond(out, 204, "text/plain", new byte[0], new String[][]{{"X-Child", child}});
                 } else {
@@ -404,7 +415,7 @@ public class RelayService extends Service {
                 long latestTs = -1;
                 for (java.util.Map.Entry<String, Dev> e : devices.entrySet()) {
                     Dev d = e.getValue();
-                    boolean online = now - d.lastSeen < 10000;
+                    boolean online = now - d.lastSeen < ONLINE_WINDOW_MS;
                     if (online) anyOnline = true;
                     if (d.lastUnlockTs > latestTs) {
                         latestTs = d.lastUnlockTs;

@@ -22,10 +22,14 @@ import java.util.concurrent.Executors;
  * Ayrıca arama kaydını izler (CallWatcher) ve yeni aramaları anında gönderir.
  */
 public class UnlockService extends Service {
+    private static final long PING_INTERVAL_MS = 15000;
+
     private BroadcastReceiver receiver;
     private final ExecutorService ex = Executors.newSingleThreadExecutor();
     private HandlerThread callThread;
     private CallWatcher callWatcher;
+    private volatile boolean pinging = false;
+    private Thread pingThread;
 
     // Servis gercekten calisiyor mu diye bekci (KeepAliveReceiver) buradan anlar: sureç olduyse
     // bu nabiz de durur, bekci servisi yeniden baslatir.
@@ -62,6 +66,29 @@ public class UnlockService extends Service {
 
         hbHandler.post(hbRunnable);
         KeepAlive.schedule(this);
+
+        // Ebeveyn telefonunda "bağlı" durumunun doğru görünmesi için: ekran paylaşımı kapalıyken
+        // sunucuya başka HİÇBİR istek gitmiyordu, bu yüzden durum birkaç saniyede bir "bağlı değil"e
+        // düşüp duruyordu. Artık bu servis ayakta olduğu sürece ~15 sn'de bir hafif bir "buradayım"
+        // sinyali gönderiyor; internet/Tailscale o an erişilemese bile bir sonraki denemede kendini toparlar.
+        pinging = true;
+        pingThread = new Thread(this::pingLoop, "ping");
+        pingThread.start();
+    }
+
+    private void pingLoop() {
+        while (pinging) {
+            try {
+                Net.get(this, "/ping", 8000);
+            } catch (Exception ignored) {
+                // sunucuya şu an ulaşılamıyor olabilir (Tailscale geçici kopuk vb.); sorun değil, devam et
+            }
+            try {
+                Thread.sleep(PING_INTERVAL_MS);
+            } catch (InterruptedException ie) {
+                break;
+            }
+        }
     }
 
     private void sendUnlock() {
@@ -93,6 +120,8 @@ public class UnlockService extends Service {
     @Override
     public void onDestroy() {
         hbHandler.removeCallbacks(hbRunnable);
+        pinging = false;
+        if (pingThread != null) pingThread.interrupt();
         try {
             unregisterReceiver(receiver);
         } catch (Exception ignored) {
