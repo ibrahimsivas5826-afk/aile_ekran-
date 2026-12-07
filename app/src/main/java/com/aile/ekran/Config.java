@@ -71,6 +71,11 @@ class Config {
         return (model == null || model.trim().isEmpty()) ? "Telefon" : model.trim();
     }
 
+    /** Kullanıcının verdiği isim (hiç verilmediyse boş; model adına düşmez). */
+    static String savedDeviceName(Context c) {
+        return p(c).getString("device_name", "").trim();
+    }
+
     static void setDeviceName(Context c, String name) {
         p(c).edit().putString("device_name", name == null ? "" : name.trim()).apply();
     }

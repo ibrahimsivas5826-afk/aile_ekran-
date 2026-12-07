@@ -68,7 +68,7 @@ public class QrShowActivity extends Activity {
         if (addr == null || addr.isEmpty() || key.isEmpty()) {
             LinearLayout warnCard = card();
             TextView status = new TextView(this);
-            status.setText("Önce ana ekranda anahtarı yazıp Kaydet'e bas,\nTailscale'in bağlı olduğundan emin ol.");
+            status.setText("Bu telefonda Tailscale bağlı değil.\nTailscale'i açıp bağlan, sonra bu ekranı tekrar aç.");
             status.setGravity(Gravity.CENTER);
             warnCard.addView(status);
             root.addView(warnCard);
@@ -82,7 +82,9 @@ public class QrShowActivity extends Activity {
                 LinearLayout.LayoutParams.MATCH_PARENT, dp(320)));
 
         TextView caption = new TextView(this);
-        caption.setText("Çocuğun telefonunda \"QR ile Kur\" düğmesiyle bu kodu okut.\n\n" + addr);
+        caption.setText("Her çocuk telefonunda \"QR okut\" ile bu kodu okut.\nQR okunmazsa şu kodu aynen yaz:\n\n"
+                + Pairing.makeCode(Pairing.ipOfServer(addr), key));
+        caption.setTextSize(16);
         caption.setTextColor(getResources().getColor(R.color.text_secondary));
         caption.setGravity(Gravity.CENTER);
         caption.setPadding(0, dp(12), 0, 0);
@@ -203,20 +205,8 @@ public class QrShowActivity extends Activity {
     }
 
     private String firstLocalAddress() {
-        try {
-            for (java.net.NetworkInterface ni : java.util.Collections.list(java.net.NetworkInterface.getNetworkInterfaces())) {
-                for (java.net.InetAddress a : java.util.Collections.list(ni.getInetAddresses())) {
-                    if (a instanceof java.net.Inet4Address && !a.isLoopbackAddress()) {
-                        String h = a.getHostAddress();
-                        if (h != null && h.startsWith("100.")) {
-                            return "http://" + h + ":" + RelayService.PORT;
-                        }
-                    }
-                }
-            }
-        } catch (Exception ignored) {
-        }
-        return null;
+        java.util.List<String> ips = Pairing.tailscaleIps();
+        return ips.isEmpty() ? null : "http://" + ips.get(0) + ":" + RelayService.PORT;
     }
 
     private Bitmap makeQr(String text, int size) {

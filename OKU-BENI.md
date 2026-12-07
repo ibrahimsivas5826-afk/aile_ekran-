@@ -25,33 +25,34 @@ Tek APK iki iş yapar: ilk açılışta "çocuğun telefonu" ya da "benim telefo
 
 ## 2) Tailscale (iki telefonda, ücretsiz)
 Telefonların internet üzerinden birbirini bulması için. Kişisel kullanım ücretsiz.
-1. Her iki telefonda da Dartex Aile Ekranı'nı aç, en üstteki **"1) Tailscale'i Aç / Kur"**a bas — kurulu değilse Play Store'a götürür, kuruluysa doğrudan açar.
-2. İkisinde de **aynı hesapla** giriş yap (Google hesabı yeterli) ve bağlan.
+1. Bütün telefonlara (senin ve her çocuk telefonu) Tailscale'i Play Store'dan kur.
+2. Hepsinde **aynı Tailscale hesabıyla** giriş yap ve bağlan (üstte anahtar/VPN simgesi görünmeli). Family Link'li telefonda giriş olmuyorsa erişim kodu (authkey) yöntemini kullan.
 3. Tailscale uygulamalarında pil kısıtlamasını da kaldır (yoksa Android arka planda kapatabilir).
 
 ## 3) Senin telefonun (ebeveyn)
-1. Dartex Aile Ekranı'nda **Ortak anahtar** kutusuna bir kelime yaz (harf/rakam, örn. `aile2026x`), **BENİM telefonum**'u seç, adres kutusunu **boş bırak**, **Kaydet**'e bas.
-2. **İzinleri ver** (bildirim + pil).
-3. **"Eşleştirme kodunu göster (QR)"**'e bas — ekranda bir QR kod çıkar.
-   - İsteğe bağlı (çocuğun telefonu Tailscale'e **hiç giriş yapmadan** otomatik katılsın istiyorsan): aynı ekrandaki **"Tailscale panelini aç"** düğmesiyle `login.tailscale.com/admin/settings/keys` sayfasını aç, yeni bir erişim kodu (authkey) üret, kopyala, uygulamadaki kutuya yapıştır, **"QR'ı güncelle"**'ye bas. Bu kodu kimseyle paylaşma; artık gerekmediğinde panelden iptal edebilirsin.
-   - Bu adımı atlarsan sorun değil: çocuğun telefonunda Tailscale'e girişi bir kere elle yaparsın, sonrasında otomatik bağlı kalır.
-4. "Arama kayıtlarını gör" ile kimi ne zaman ne kadar aradığını listeleyebilirsin — çocuk kendi telefonundan kaydı silse bile, arama biter bitmez sana iletildiği için elinde kalır.
+1. Dartex Aile Ekranı'nı aç → **"BENİM telefonum (ebeveyn — izleyen)"**. Bildirim izni sorulursa **İzin ver**.
+2. Ekranın üstünde büyük bir **eşleştirme kodu** çıkar (örn. `96.73.23-482913`). Bu kod senin telefonunun adresi + gizli anahtardır; **bütün çocuk telefonlarına aynı kod** girilir. Kodu yazmak istemezsen **"QR kodu göster"**, ya da **"Kodu mesajla gönder"**.
+   - Kod yerine kırmızı "Tailscale bağlı değil" yazıyorsa önce Tailscale'i açıp bağlan.
+   - İsteğe bağlı: "QR kodu göster" ekranında Tailscale erişim kodu (authkey) ekleyebilirsin; o zaman çocuk telefonu Tailscale'e hesaba girmeden katılmayı dener.
+3. Altta **"Telefonlar"** listesi var: her çocuk telefonu adıyla görünür.
+   - Yeşil = bağlı, gri = bağlı değil (ne zaman görüldüğü yazar), **kırmızı = o telefonda kod yanlış girilmiş**.
+   - Bir telefona dokun → o telefonun ekranı. **"Hepsini birlikte izle"** → bağlı telefonların ekranları yan yana. Uzun bas → listeden kaldır.
+4. "Arama kayıtlarını gör": hangi telefondan kimin ne zaman arandığı.
 
-## Birden fazla çocuk telefonu takip etme
-Aynı ebeveyn telefonuna 2-3 (ya da daha fazla) çocuk telefonu bağlayabilirsin — hepsi aynı adrese ve aynı ortak anahtara bağlanır, tek tek ayırt edilirler. Her çocuk telefonunda "Elle ayarlar" kartındaki **"Bu telefonun adı"** kutusuna o telefona özel bir isim yaz (örn. "Ahmet'in telefonu", "Zeynep'in telefonu") — bu isim boş bırakılamaz, çocuk modunda kaydetmeden önce mutlaka doldurulmalı. Senin telefonunda ana ekrandaki **"Cihazları gör"** düğmesine basınca, hangi telefonun şu an bağlı (yeşil nokta) hangisinin bağlı olmadığını (gri nokta) tek listede görürsün; bir satıra dokununca o telefonun canlı ekranı açılır. Hangi çocuğun telefonu kilit açtıysa bildirim de o telefonun adıyla gelir (örn. "Ahmet'in telefonu açıldı").
+## 4) Her çocuk telefonu
+1. Dartex Aile Ekranı'nı aç → **"ÇOCUĞUN telefonu (izlenecek)"**.
+2. Bu telefona **farklı bir isim** ver (örn. "Ahmet'in telefonu").
+3. **"QR okut"** ile senin telefonundaki QR'ı okut, ya da kodu aynen yaz → **"Bağlan"**. (Google'ın tarayıcısı o telefonda çalışmazsa uygulama kendi tarayıcısını açar.)
+4. Üstteki **Durum** kartı neyin yanlış olduğunu açıkça söyler: "Tailscale bağlı değil", "Eşleştirme kodu yanlış", "Ebeveyn telefonuna ulaşılamıyor" — yanında düzeltme düğmesi çıkar. Yeşil "Ebeveyn telefonuna bağlı" görene kadar devam et.
+5. **"Ekran paylaşımını başlat"** → açılan pencerede **"Tüm ekran"** → Başlat. (Telefon yeniden açılırsa bu adım tekrarlanır — Android kuralı.)
+6. **"Bağlantı kopmasın"** kartındaki düğmeler (izinler, pil, otomatik başlatma, Tailscale ayarları) — bir kere yapılır. En son Son Uygulamalar ekranında hem bu uygulamayı hem Tailscale'i kilitle.
 
-## 4) Çocuğun telefonu
-1. Dartex Aile Ekranı'nı aç, en üstteki **"2) QR ile Kur (Kodu Tara)"**a bas, kamerayı senin telefonundaki QR koda doğrult. Adres ve anahtar otomatik dolar, kaydedilir; Tailscale kurulu değilse Play Store otomatik açılır; erişim kodu eklediysen hesaba girmeden ağa katılım denenir (bir dakika içinde bağlanmazsa Tailscale'i açıp aynı hesapla elle giriş yap). Birden fazla çocuk telefonu kuruyorsan, QR okuttuktan sonra "Elle ayarlar" kartından bu telefona bir isim ver (bkz. yukarıdaki "Birden fazla çocuk telefonu takip etme" bölümü).
-   - QR okutamazsan (kamera yoksa vb.) adres/anahtarı elle de yazabilirsin: adrese senin telefonunda QR ekranının altında yazan `http://100.x.y.z:8080`'i, anahtara da senin yazdığın kelimeyi gir, **ÇOCUĞUN telefonu**'nu seç, Kaydet.
-2. **1) İzinleri ver** (bildirim, **arama kayıtları**, **kişiler** + pil). Arama kayıtları izni verilmezse sadece o özellik çalışmaz, kilit bildirimi ve ekran paylaşımı yine çalışır.
-3. **2) Ekran paylaşımını başlat** → Android'in sorduğu pencerede **"Tüm ekran"** (Entire screen) seç → Başlat.
-4. **3) Telefon bağlantıyı koparmasın diye** (özellikle Xiaomi/Redmi telefonlarda "bellek temizle" veya arka plan kısıtlamaları bağlantıyı tamamen koparıyorsa): **"Pil kısıtlamasını kaldır"**, **"Otomatik başlatma ekranını aç (Xiaomi)"** ve **"Tailscale ayarlarını aç (pil/arka plan)"** düğmelerine sırayla bas. Bunu **hem çocuğun hem senin telefonunda** yap — bağlantı Tailscale üzerinden gittiği için Tailscale'in kendisi öldürülürse bağlantı tamamen kopuyor, sadece Dartex Aile Ekranı'nı korumak yetmiyor. Son olarak telefonun **Son Uygulamalar** ekranında hem Dartex Aile Ekranı'nın hem **Tailscale'in** kartına uzun basıp **kilit** simgesine dokun (bu adım telefon ayarlarından otomatik açılamıyor, elle yapılması gerekiyor, her iki telefonda da). Bu ayarlar bir kere yapılır.
-5. Buna ek olarak uygulama artık kendi içinde bir **"bekçi"** çalıştırıyor: servis arka planda kapanırsa bunu 10 dakika içinde kendisi fark edip yeniden açıyor, Tailscale'e kayıtlı bir erişim kodun varsa ağa sessizce yeniden katılmayı da deniyor. Yani yukarıdaki ayarları yapsan da yapmasan da artık bir güvence katmanı var — ama en sağlamı hepsini birlikte yapmak.
+Bir telefonu sıfırdan kurmak istersen ekranın en altındaki **"Modu değiştir / baştan kur"**.
 
-Hepsi bu. Çocuk telefonu açılınca sende o telefonun adıyla bir bildirim çıkar; dokununca o telefonun canlı ekranı gelir. Senin telefonunda uygulamayı açınca da doğrudan cihaz listesi açılır.
+Hepsi bu. Bir çocuk telefonu açılınca sende o telefonun adıyla bildirim çıkar; dokununca o telefonun canlı ekranı gelir.
 
 ## Bilmen gerekenler
-- Çocuğun telefonu, ekran paylaşımı kapalıyken bile sunucuya ~15 saniyede bir küçük bir "buradayım" sinyali gönderir; "Cihazlar" ekranındaki yeşil/gri nokta bu sinyale göre güncellenir. Yani ekran paylaşımını açmasan da bağlı olup olmadığını görebilirsin — artık sadece birkaç saniye sinyal gelmedi diye "bağlı değil" görünüp hemen geri dönmez.
+- Çocuğun telefonu, ekran paylaşımı kapalıyken bile sunucuya ~15 saniyede bir küçük bir "buradayım" sinyali gönderir; "Telefonlar" listesindeki yeşil/gri nokta bu sinyale göre güncellenir. Yani ekran paylaşımını açmasan da bağlı olup olmadığını görebilirsin — artık sadece birkaç saniye sinyal gelmedi diye "bağlı değil" görünüp hemen geri dönmez.
 - Erişim koduyla otomatik Tailscale katılımı, Tailscale'in resmi olarak desteklemediği bir yöntemle çalışır; her zaman garanti değildir. Çalışmazsa tek yapman gereken Tailscale'i açıp çocuğun telefonunda da aynı hesapla elle giriş yapmaktır (bir kere yapılır, sonra kalıcıdır).
 - Senin telefonunda uygulama ve Tailscale açık kalmalı (kalıcı bir "Dartex Aile Ekranı" bildirimi görürsün). Telefon kapalı ya da internetsizken çocuğun açılış olayları yaklaşık 2 dakika denenir, sonra düşer.
 - Çocuğun telefonunda uygulama simgesi, "Dartex Aile Ekranı" bildirimi, Tailscale'in VPN anahtarı ve Android'in ekran paylaşım göstergesi görünür. Gizlenemez; çocuğa söylemen en doğrusu.
@@ -70,6 +71,3 @@ Uygulama dartextools.com'a konulmaya hazır: her açılışta `https://dartextoo
   {"versionCode": 10, "versionName": "1.9", "apkUrl": "https://dartextools.com/indir/aile-ekran.apk", "aktif": true, "mesaj": "Bu uygulama şu an kullanılamıyor."}
   ```
 - Bu dosyayı dartextools.com'da `surumler/aile-ekran.json` yoluna koyup güncelledikçe, uygulamayı yeniden derlemene gerek kalmadan hem güncelleme uyarısı hem açma/kapama kontrolü elinde olur.
-
-## İsteğe bağlı: bilgisayarda sunucu + Telegram bildirimi
-Telefon yerine bilgisayarda çalışan sürüm de var (`sunucu/server.py`, Windows için `sunucuyu-baslat.bat`; Python gerekir). Bu durumda bildirim Telegram'dan gelir (BotFather'dan bot + chat id gerekir). İki telefondaki adres kutusuna bilgisayarın Tailscale adresini (`http://100.x.y.z:8080`) yaz, ebeveyn telefonunda da aynı adresi doldur (boş bırakırsan telefon kendi sunucusunu kullanır).

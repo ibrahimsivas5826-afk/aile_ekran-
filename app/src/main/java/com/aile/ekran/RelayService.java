@@ -60,6 +60,8 @@ public class RelayService extends Service {
         volatile long frameTs;
         volatile long lastSeen = 0;
         volatile long watchSeen = 0;
+        /** Ekran paylaşımı servisi (CaptureService) her 1-2 sn'de /cmd'ye uğrar: paylaşım açık mı buradan anlaşılır. */
+        volatile long cmdSeen = 0;
         volatile long lastUnlockTs = 0;
         volatile String lastUnlock = "";
         final ArrayList<String> events = new ArrayList<String>();
@@ -67,6 +69,10 @@ public class RelayService extends Service {
 
     private final java.util.concurrent.ConcurrentHashMap<String, Dev> devices =
             new java.util.concurrent.ConcurrentHashMap<String, Dev>();
+    /** Yanlış eşleştirme koduyla (yanlış anahtarla) bağlanmaya çalışan telefonlar: ad -> son deneme zamanı.
+     * Ebeveyn ekranında "bu telefonda kod yanlış" diye gösterilir, yoksa sessizce reddedilip kaybolurlardı. */
+    private final java.util.concurrent.ConcurrentHashMap<String, Long> rejected =
+            new java.util.concurrent.ConcurrentHashMap<String, Long>();
 
     private static String normDevice(String name) {
         return (name == null || name.trim().isEmpty()) ? "Bilinmeyen telefon" : name.trim();
@@ -83,7 +89,8 @@ public class RelayService extends Service {
         return d;
     }
 
-    /** device parametresi boşsa, en son haber veren cihazı seçer (eski tek-cihaz istemcileriyle uyum). */
+    /** device parametresi boşsa, en son haber veren cihazı seçer (eski tek-cihaz istemcileriyle uyum).
+     * Hiç cihaz yoksa null döner (izleme isteği yüzünden listeye hayalet cihaz eklenmesin). */
     private Dev mostRecentDevice() {
         Dev best = null;
         long bestSeen = -1;
@@ -93,7 +100,7 @@ public class RelayService extends Service {
                 best = d;
             }
         }
-        return best != null ? best : dev("");
+        return best;
     }
     /** Arama kayıtları: en yeni ekte en üstte olacak şekilde disk üstünde tutulur. */
     private final ArrayList<JSONObject> calls = new ArrayList<JSONObject>();
@@ -290,9 +297,13 @@ public class RelayService extends Service {
             }
             String expected = Config.key(this);
             if (expected.isEmpty() || !MessageDigest.isEqual(key.getBytes("UTF-8"), expected.getBytes("UTF-8"))) {
+                if (!deviceHeader.trim().isEmpty()) {
+                    rejected.put(normDevice(deviceHeader), System.currentTimeMillis());
+                }
                 text(out, 401, "yetkisiz");
                 return;
             }
+            if (!deviceHeader.trim().isEmpty()) rejected.remove(normDevice(deviceHeader));
 
             byte[] body = new byte[0];
             if (contentLen > 2000000) {
@@ -306,7 +317,23 @@ public class RelayService extends Service {
             if (path.equals("/cmd")) {
                 Dev d = dev(deviceHeader);
                 d.lastSeen = now;
+                d.cmdSeen = now;
                 text(out, 200, (now - d.watchSeen < 8000) ? "1" : "0");
+
+            } else if (path.equals("/forget") && method.equals("POST")) {
+                // Ebeveyn listeden bir telefonu kaldırır (ör. adı değişmiş eski kayıt).
+                String name = "";
+                for (String kv : query.split("&")) {
+                    if (kv.startsWith("device=")) {
+                        try {
+                            name = java.net.URLDecoder.decode(kv.substring(7), "UTF-8");
+                        } catch (Exception ignored) {
+                        }
+                    }
+                }
+                devices.remove(normDevice(name));
+                rejected.remove(normDevice(name));
+                text(out, 200, "ok");
 
             } else if (path.equals("/ping")) {
                 // Çocuk telefonu ekran paylaşımı kapalıyken de ~15 sn'de bir buraya uğrar; tek amacı
@@ -331,7 +358,16 @@ public class RelayService extends Service {
                         }
                     }
                 }
-                Dev d = deviceParam.isEmpty() ? mostRecentDevice() : dev(deviceParam);
+                Dev d = deviceParam.isEmpty() ? mostRecentDevice() : devices.get(normDevice(deviceParam));
+                if (d == null) {
+                    // Bu adla hiç bağlanan olmadı: kayıt açmadan "bağlı değil" de.
+                    try {
+                        Thread.sleep(2000);
+                    } catch (InterruptedException ignored) {
+                    }
+                    respond(out, 204, "text/plain", new byte[0], new String[][]{{"X-Child", "0"}, {"X-Sharing", "0"}});
+                    return;
+                }
                 d.watchSeen = now;
                 byte[] f;
                 long sq;
@@ -350,13 +386,15 @@ public class RelayService extends Service {
                 long t2 = System.currentTimeMillis();
                 d.watchSeen = t2;
                 String child = (t2 - d.lastSeen < ONLINE_WINDOW_MS) ? "1" : "0";
+                String sharing = (t2 - d.cmdSeen < 10000) ? "1" : "0";
                 if (f == null || sq <= since) {
-                    respond(out, 204, "text/plain", new byte[0], new String[][]{{"X-Child", child}});
+                    respond(out, 204, "text/plain", new byte[0], new String[][]{
+                            {"X-Child", child}, {"X-Sharing", sharing}});
                 } else {
                     respond(out, 200, "image/jpeg", f, new String[][]{
                             {"X-Seq", String.valueOf(sq)},
                             {"X-Age", String.format(Locale.US, "%.1f", (t2 - fts) / 1000.0)},
-                            {"X-Child", child}});
+                            {"X-Child", child}, {"X-Sharing", sharing}});
                 }
 
             } else if (path.equals("/frame") && method.equals("POST")) {
@@ -424,13 +462,20 @@ public class RelayService extends Service {
                     JSONObject dj = new JSONObject();
                     dj.put("name", e.getKey());
                     dj.put("online", online);
+                    dj.put("sharing", now - d.cmdSeen < 10000);
+                    dj.put("seen_ago", d.lastSeen == 0 ? -1 : (now - d.lastSeen) / 1000);
                     dj.put("last_unlock", d.lastUnlock);
                     dj.put("watching", now - d.watchSeen < 8000);
                     arr.put(dj);
                 }
+                JSONArray rej = new JSONArray();
+                for (java.util.Map.Entry<String, Long> e : rejected.entrySet()) {
+                    if (now - e.getValue() < 5 * 60 * 1000) rej.put(e.getKey());
+                }
                 o.put("child_online", anyOnline);
                 o.put("last_unlock", latestUnlock);
                 o.put("devices", arr);
+                o.put("rejected", rej);
                 respond(out, 200, "application/json; charset=utf-8", o.toString().getBytes("UTF-8"), null);
 
             } else {

@@ -10,6 +10,8 @@
     <uses-permission android:name="android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS" />
     <uses-permission android:name="android.permission.READ_CALL_LOG" />
     <uses-permission android:name="android.permission.READ_CONTACTS" />
+    <!-- Yedek QR tarayıcı (Google tarayıcısı çalışmayan telefonlar için) -->
+    <uses-permission android:name="android.permission.CAMERA" />
     <uses-feature android:name="android.hardware.camera" android:required="false" />
 
     <!-- Tailscale'in kurulu olup olmadığını görebilmek ve ona otomatik katılma isteği gönderebilmek için
@@ -46,8 +48,9 @@
             android:exported="false" />
 
         <activity
-            android:name=".DevicesActivity"
-            android:exported="false" />
+            android:name=".ScanActivity"
+            android:exported="false"
+            android:screenOrientation="portrait" />
 
         <activity
             android:name=".CallLogActivity"
