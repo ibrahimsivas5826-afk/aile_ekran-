@@ -31,10 +31,20 @@ jobs:
           name: aile-ekrani-apk
           path: app/build/outputs/apk/debug/app-debug.apk
 
+      - name: Surum adini belirle ve APK'yi kopyala
+        id: surum
+        run: |
+          VERSION=$(grep -oE 'versionName "[^"]+"' app/build.gradle | sed -E 's/versionName "(.+)"/\1/')
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+          cp app/build/outputs/apk/debug/app-debug.apk "app/build/outputs/apk/debug/Dartex-Aile-Ekrani-v${VERSION}.apk"
+
       - name: Release olarak yayinla
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           gh release delete son-surum --yes --cleanup-tag || true
-          gh release create son-surum app/build/outputs/apk/debug/app-debug.apk \
-            --title "Aile Ekrani APK" --notes "Son derleme" --target "${{ github.sha }}"
+          gh release create son-surum \
+            app/build/outputs/apk/debug/app-debug.apk \
+            "app/build/outputs/apk/debug/Dartex-Aile-Ekrani-v${{ steps.surum.outputs.version }}.apk" \
+            --title "Dartex Aile Ekrani v${{ steps.surum.outputs.version }}" \
+            --notes "Surum ${{ steps.surum.outputs.version }}" --target "${{ github.sha }}"

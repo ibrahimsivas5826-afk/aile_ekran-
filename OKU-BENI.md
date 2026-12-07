@@ -15,7 +15,8 @@ Tek APK iki iş yapar: ilk açılışta "çocuğun telefonu" ya da "benim telefo
 1. github.com'da ücretsiz hesap aç → **New repository** (Private seç) → oluştur.
 2. Depo sayfasında **uploading an existing file** de → bu zip'in içindeki **tüm dosya ve klasörleri** (`.github` klasörü dahil) pencereye sürükle → **Commit changes**.
 3. Üstteki **Actions** sekmesinde "APK derle" kendiliğinden çalışır (2-4 dk). Yeşil tik çıkınca işe tıkla, en altta **Artifacts → aile-ekrani-apk** indir. Zip'in içinde `app-debug.apk` var.
-4. Kırmızı çarpı çıkarsa işe tıklayıp hata satırını bana yapıştır, düzeltirim.
+4. Her derlemede **Releases → son-surum** altına iki dosya yüklenir: sabit adlı `app-debug.apk` (indirme linki hep aynı kalsın diye, dartextools.com ve uygulama içi güncelleme kontrolü bunu kullanır) ve sürüm numarasını adında taşıyan `Dartex-Aile-Ekrani-v<sürüm>.apk` (hangi sürümü indirdiğini dosya adından anlamak için).
+5. Kırmızı çarpı çıkarsa işe tıklayıp hata satırını bana yapıştır, düzeltirim.
 
 ### Yol B: Android Studio
 1. Android Studio'da **Open** → bu klasörü (`aile-ekrani`) seç. İlk açılışta Gradle/SDK indirmesini bekle.
