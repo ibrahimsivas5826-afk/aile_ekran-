@@ -110,6 +110,7 @@ public class CallLogActivity extends Activity {
             String type = o.optString("calltype", "");
             long date = o.optLong("date", 0);
             long dur = o.optLong("duration", 0);
+            String device = o.optString("device", "");
             String when = date > 0
                     ? DateFormat.format("dd.MM.yyyy HH:mm", new Date(date)).toString()
                     : "";
@@ -117,7 +118,8 @@ public class CallLogActivity extends Activity {
             TextView row = new TextView(this);
             row.setPadding(0, dp(10), 0, dp(10));
             row.setTextColor(Color.BLACK);
-            row.setText(when + "  —  " + who + "\n" + type + ", süre " + fmtDuration(dur));
+            row.setText((device.isEmpty() ? "" : device + "\n") + when + "  —  " + who
+                    + "\n" + type + ", süre " + fmtDuration(dur));
             list.addView(row);
 
             View div = new View(this);

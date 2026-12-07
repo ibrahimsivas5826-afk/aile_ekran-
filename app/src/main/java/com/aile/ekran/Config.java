@@ -62,6 +62,19 @@ class Config {
         p(c).edit().putString("pending_ts_authkey", key).apply();
     }
 
+    /** Bu telefonun adı (birden fazla çocuk telefonunu ayırt etmek için). Hiç ayarlanmadıysa
+     * telefonun modeli (örn. "SM-A525F") kullanılır, boş kalmaz. */
+    static String deviceName(Context c) {
+        String n = p(c).getString("device_name", "").trim();
+        if (!n.isEmpty()) return n;
+        String model = android.os.Build.MODEL;
+        return (model == null || model.trim().isEmpty()) ? "Telefon" : model.trim();
+    }
+
+    static void setDeviceName(Context c, String name) {
+        p(c).edit().putString("device_name", name == null ? "" : name.trim()).apply();
+    }
+
     /** Servisin hala canli oldugunu gosteren son "nabiz" zamani (bekci icin). */
     static long heartbeat(Context c, String name) {
         return p(c).getLong("hb_" + name, 0);

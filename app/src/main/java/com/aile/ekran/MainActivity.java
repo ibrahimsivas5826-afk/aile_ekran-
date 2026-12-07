@@ -45,7 +45,7 @@ public class MainActivity extends Activity {
     private static final int REQ_CAPTURE = 100;
     private static final int REQ_NOTIF = 101;
 
-    private EditText serverEt, keyEt;
+    private EditText serverEt, keyEt, deviceEt;
     private RadioButton childRb, parentRb;
     private LinearLayout actions;
     private LinearLayout chip;
@@ -243,6 +243,12 @@ public class MainActivity extends Activity {
         keyEt.setText(Config.key(this));
         manualCard.addView(keyEt);
 
+        manualCard.addView(label("Bu telefonun adı (birden fazla çocuk telefonunu ayırt etmek için, örn. \"Ahmet'in telefonu\")"));
+        deviceEt = new EditText(this);
+        deviceEt.setSingleLine(true);
+        deviceEt.setText(Config.deviceName(this));
+        manualCard.addView(deviceEt);
+
         manualCard.addView(label("Bu telefon kimin?"));
         RadioGroup rg = new RadioGroup(this);
         childRb = new RadioButton(this);
@@ -292,9 +298,9 @@ public class MainActivity extends Activity {
 
         applyServices();
 
-        // Ebeveyn modunda uygulama açılınca doğrudan canlı ekranı göster.
+        // Ebeveyn modunda uygulama açılınca doğrudan cihaz listesini göster.
         if (saved == null && "parent".equals(mode) && !Config.server(this).isEmpty()) {
-            startActivity(new Intent(this, ViewerActivity.class));
+            startActivity(new Intent(this, DevicesActivity.class));
         }
     }
 
@@ -330,9 +336,15 @@ public class MainActivity extends Activity {
     private void save() {
         String server = serverEt.getText().toString().trim();
         String key = keyEt.getText().toString().trim();
+        String deviceName = deviceEt.getText().toString().trim();
         String mode = childRb.isChecked() ? "child" : (parentRb.isChecked() ? "parent" : "");
         if (key.isEmpty() || mode.isEmpty()) {
             Toast.makeText(this, "Anahtarı yaz ve telefonun kime ait olduğunu seç", Toast.LENGTH_LONG).show();
+            return;
+        }
+        if ("child".equals(mode) && deviceName.isEmpty()) {
+            Toast.makeText(this, "Bu telefona bir isim ver (örn. \"Ahmet'in telefonu\") — birden fazla "
+                    + "çocuk telefonunu ayırt edebilmek için gerekli.", Toast.LENGTH_LONG).show();
             return;
         }
         if ("parent".equals(mode) && server.isEmpty()) server = Config.LOCAL;
@@ -341,6 +353,7 @@ public class MainActivity extends Activity {
                     Toast.LENGTH_LONG).show();
             return;
         }
+        Config.setDeviceName(this, deviceName);
         Config.save(this, server, key, mode);
         applyServices();
         Toast.makeText(this, "Kaydedildi", Toast.LENGTH_SHORT).show();
@@ -473,10 +486,10 @@ public class MainActivity extends Activity {
                     startActivity(new Intent(MainActivity.this, QrShowActivity.class));
                 }
             }));
-            actions.addView(btnPrimary("Çocuğun ekranını aç", new View.OnClickListener() {
+            actions.addView(btnPrimary("Cihazları gör (bağlı / değil)", new View.OnClickListener() {
                 @Override
                 public void onClick(View v) {
-                    startActivity(new Intent(MainActivity.this, ViewerActivity.class));
+                    startActivity(new Intent(MainActivity.this, DevicesActivity.class));
                 }
             }));
             actions.addView(btn("Bağlantıyı dene", new View.OnClickListener() {
@@ -527,7 +540,7 @@ public class MainActivity extends Activity {
                         : "ÇOCUĞUN telefonuna yazacağın adres:\n" + addr);
             } else {
                 setChip("Ebeveyn modu (harici sunucu)", "gray");
-                statusTv.setText("\"Çocuğun ekranını aç\" ile izle.");
+                statusTv.setText("\"Cihazları gör\" ile izle.");
             }
         } else {
             setChip("Ayar yok", "gray");

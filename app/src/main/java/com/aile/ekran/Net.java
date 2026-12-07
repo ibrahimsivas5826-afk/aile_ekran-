@@ -19,6 +19,10 @@ class Net {
         h.setConnectTimeout(6000);
         h.setReadTimeout(readTimeoutMs);
         h.setRequestProperty("X-Key", Config.key(c));
+        try {
+            h.setRequestProperty("X-Device", java.net.URLEncoder.encode(Config.deviceName(c), "UTF-8"));
+        } catch (Exception ignored) {
+        }
         return h;
     }
 

@@ -46,14 +46,51 @@ public class RelayService extends Service {
 
     private ServerSocket server;
     private final ExecutorService pool = Executors.newCachedThreadPool();
-    private final Object cond = new Object();
-    private long seq = System.currentTimeMillis();
-    private byte[] frame;
-    private long frameTs;
-    private volatile long childSeen = 0;
-    private volatile long watchSeen = 0;
-    private final ArrayList<String> events = new ArrayList<String>();
     private final AtomicInteger nid = new AtomicInteger(100);
+
+    /** Birden fazla çocuk telefonunu ayrı ayrı takip edebilmek için her cihazın kendi durumu. */
+    private static class Dev {
+        final Object cond = new Object();
+        volatile long seq = System.currentTimeMillis();
+        volatile byte[] frame;
+        volatile long frameTs;
+        volatile long lastSeen = 0;
+        volatile long watchSeen = 0;
+        volatile long lastUnlockTs = 0;
+        volatile String lastUnlock = "";
+        final ArrayList<String> events = new ArrayList<String>();
+    }
+
+    private final java.util.concurrent.ConcurrentHashMap<String, Dev> devices =
+            new java.util.concurrent.ConcurrentHashMap<String, Dev>();
+
+    private static String normDevice(String name) {
+        return (name == null || name.trim().isEmpty()) ? "Bilinmeyen telefon" : name.trim();
+    }
+
+    private Dev dev(String name) {
+        String key = normDevice(name);
+        Dev d = devices.get(key);
+        if (d == null) {
+            Dev nd = new Dev();
+            Dev prev = devices.putIfAbsent(key, nd);
+            d = (prev != null) ? prev : nd;
+        }
+        return d;
+    }
+
+    /** device parametresi boşsa, en son haber veren cihazı seçer (eski tek-cihaz istemcileriyle uyum). */
+    private Dev mostRecentDevice() {
+        Dev best = null;
+        long bestSeen = -1;
+        for (Dev d : devices.values()) {
+            if (d.lastSeen > bestSeen) {
+                bestSeen = d.lastSeen;
+                best = d;
+            }
+        }
+        return best != null ? best : dev("");
+    }
     /** Arama kayıtları: en yeni ekte en üstte olacak şekilde disk üstünde tutulur. */
     private final ArrayList<JSONObject> calls = new ArrayList<JSONObject>();
     private static final int MAX_CALLS = 1000;
@@ -216,6 +253,7 @@ public class RelayService extends Service {
 
             int contentLen = 0;
             String key = "";
+            String deviceHeader = "";
             String line;
             while ((line = readLine(in)) != null && !line.isEmpty()) {
                 int i = line.indexOf(':');
@@ -226,6 +264,11 @@ public class RelayService extends Service {
                     contentLen = Integer.parseInt(val);
                 } else if (name.equals("x-key")) {
                     key = val;
+                } else if (name.equals("x-device")) {
+                    try {
+                        deviceHeader = java.net.URLDecoder.decode(val, "UTF-8");
+                    } catch (Exception ignored) {
+                    }
                 }
             }
 
@@ -257,37 +300,45 @@ public class RelayService extends Service {
             long now = System.currentTimeMillis();
 
             if (path.equals("/cmd")) {
-                childSeen = now;
-                text(out, 200, (now - watchSeen < 8000) ? "1" : "0");
+                Dev d = dev(deviceHeader);
+                d.lastSeen = now;
+                text(out, 200, (now - d.watchSeen < 8000) ? "1" : "0");
 
             } else if (path.equals("/frame") && method.equals("GET")) {
                 long since = 0;
+                String deviceParam = "";
                 for (String kv : query.split("&")) {
                     if (kv.startsWith("since=")) {
                         try {
                             since = Long.parseLong(kv.substring(6));
                         } catch (Exception ignored) {
                         }
+                    } else if (kv.startsWith("device=")) {
+                        try {
+                            deviceParam = java.net.URLDecoder.decode(kv.substring(7), "UTF-8");
+                        } catch (Exception ignored) {
+                        }
                     }
                 }
-                watchSeen = now;
+                Dev d = deviceParam.isEmpty() ? mostRecentDevice() : dev(deviceParam);
+                d.watchSeen = now;
                 byte[] f;
                 long sq;
                 long fts;
-                synchronized (cond) {
+                synchronized (d.cond) {
                     long deadline = System.currentTimeMillis() + 6000;
-                    while (!(seq > since && frame != null)) {
+                    while (!(d.seq > since && d.frame != null)) {
                         long left = deadline - System.currentTimeMillis();
                         if (left <= 0) break;
-                        cond.wait(left);
+                        d.cond.wait(left);
                     }
-                    f = frame;
-                    sq = seq;
-                    fts = frameTs;
+                    f = d.frame;
+                    sq = d.seq;
+                    fts = d.frameTs;
                 }
                 long t2 = System.currentTimeMillis();
-                watchSeen = t2;
-                String child = (t2 - childSeen < 10000) ? "1" : "0";
+                d.watchSeen = t2;
+                String child = (t2 - d.lastSeen < 10000) ? "1" : "0";
                 if (f == null || sq <= since) {
                     respond(out, 204, "text/plain", new byte[0], new String[][]{{"X-Child", child}});
                 } else {
@@ -298,35 +349,42 @@ public class RelayService extends Service {
                 }
 
             } else if (path.equals("/frame") && method.equals("POST")) {
-                synchronized (cond) {
-                    frame = body;
-                    frameTs = System.currentTimeMillis();
-                    seq++;
-                    cond.notifyAll();
+                Dev d = dev(deviceHeader);
+                synchronized (d.cond) {
+                    d.frame = body;
+                    d.frameTs = System.currentTimeMillis();
+                    d.seq++;
+                    d.cond.notifyAll();
                 }
-                childSeen = now;
+                d.lastSeen = now;
                 text(out, 200, "ok");
 
             } else if (path.equals("/event") && method.equals("POST")) {
                 JSONObject ev = new JSONObject(new String(body, "UTF-8"));
                 String etype = ev.optString("type");
+                String devName = normDevice(deviceHeader);
+                Dev d = dev(devName);
                 if ("unlock".equals(etype)) {
                     long ts = ev.optLong("ts", now);
                     String when = new SimpleDateFormat("dd.MM.yyyy HH:mm:ss", Locale.getDefault()).format(new Date(ts));
-                    synchronized (events) {
-                        events.add(when);
-                        if (events.size() > 200) events.remove(0);
+                    synchronized (d.events) {
+                        d.events.add(when);
+                        if (d.events.size() > 200) d.events.remove(0);
                     }
-                    childSeen = now;
-                    notifyUnlock(when.substring(11));
+                    d.lastUnlockTs = ts;
+                    d.lastUnlock = when;
+                    d.lastSeen = now;
+                    notifyUnlock(devName, when.substring(11));
                 } else if ("calls".equals(etype)) {
                     JSONArray items = ev.optJSONArray("items");
                     if (items != null) {
                         for (int i = 0; i < items.length(); i++) {
-                            appendCall(items.getJSONObject(i));
+                            JSONObject it = items.getJSONObject(i);
+                            it.put("device", devName);
+                            appendCall(it);
                         }
                     }
-                    childSeen = now;
+                    d.lastSeen = now;
                 }
                 text(out, 200, "ok");
 
@@ -340,16 +398,28 @@ public class RelayService extends Service {
 
             } else if (path.equals("/status")) {
                 JSONObject o = new JSONObject();
-                o.put("child_online", now - childSeen < 10000);
-                o.put("watching", now - watchSeen < 8000);
                 JSONArray arr = new JSONArray();
-                String last = "";
-                synchronized (events) {
-                    for (String e : events) arr.put(e);
-                    if (!events.isEmpty()) last = events.get(events.size() - 1);
+                boolean anyOnline = false;
+                String latestUnlock = "";
+                long latestTs = -1;
+                for (java.util.Map.Entry<String, Dev> e : devices.entrySet()) {
+                    Dev d = e.getValue();
+                    boolean online = now - d.lastSeen < 10000;
+                    if (online) anyOnline = true;
+                    if (d.lastUnlockTs > latestTs) {
+                        latestTs = d.lastUnlockTs;
+                        latestUnlock = d.lastUnlock;
+                    }
+                    JSONObject dj = new JSONObject();
+                    dj.put("name", e.getKey());
+                    dj.put("online", online);
+                    dj.put("last_unlock", d.lastUnlock);
+                    dj.put("watching", now - d.watchSeen < 8000);
+                    arr.put(dj);
                 }
-                o.put("last_unlock", last);
-                o.put("recent_unlocks", arr);
+                o.put("child_online", anyOnline);
+                o.put("last_unlock", latestUnlock);
+                o.put("devices", arr);
                 respond(out, 200, "application/json; charset=utf-8", o.toString().getBytes("UTF-8"), null);
 
             } else {
@@ -365,19 +435,20 @@ public class RelayService extends Service {
         }
     }
 
-    private void notifyUnlock(String time) {
+    private void notifyUnlock(String deviceName, String time) {
         NotificationManager nm = (NotificationManager) getSystemService(NOTIFICATION_SERVICE);
         if (nm.getNotificationChannel(ALERT) == null) {
             nm.createNotificationChannel(new NotificationChannel(
                     ALERT, "Çocuğun telefonu açıldı", NotificationManager.IMPORTANCE_HIGH));
         }
         Intent i = new Intent(this, ViewerActivity.class);
+        i.putExtra(ViewerActivity.EXTRA_DEVICE, deviceName);
         i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
-        PendingIntent pi = PendingIntent.getActivity(this, 0, i,
+        PendingIntent pi = PendingIntent.getActivity(this, deviceName.hashCode(), i,
                 PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT);
         Notification n = new Notification.Builder(this, ALERT)
                 .setSmallIcon(R.drawable.ic_app)
-                .setContentTitle("Çocuğun telefonu açıldı")
+                .setContentTitle(deviceName + " açıldı")
                 .setContentText(time + " — ekranı görmek için dokun")
                 .setContentIntent(pi)
                 .setAutoCancel(true)

@@ -16,14 +16,19 @@ import java.net.HttpURLConnection;
 
 /** Ebeveyn telefonu: çocuğun ekranını canlı gösterir. */
 public class ViewerActivity extends Activity {
+    static final String EXTRA_DEVICE = "device";
+
     private ImageView iv;
     private TextView tv;
     private volatile boolean running = false;
     private Thread worker;
+    private String device = "";
 
     @Override
     protected void onCreate(Bundle b) {
         super.onCreate(b);
+        device = getIntent().getStringExtra(EXTRA_DEVICE);
+        if (device == null) device = "";
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
         FrameLayout root = new FrameLayout(this);
         root.setBackgroundColor(Color.BLACK);
@@ -37,7 +42,7 @@ public class ViewerActivity extends Activity {
         tv.setTextColor(Color.WHITE);
         tv.setBackgroundColor(0xAA000000);
         tv.setPadding(32, 24, 32, 24);
-        tv.setText("Çocuğun telefonuna bağlanılıyor…");
+        tv.setText(device.isEmpty() ? "Çocuğun telefonuna bağlanılıyor…" : device + "'a bağlanılıyor…");
         FrameLayout.LayoutParams lp = new FrameLayout.LayoutParams(
                 FrameLayout.LayoutParams.WRAP_CONTENT, FrameLayout.LayoutParams.WRAP_CONTENT);
         lp.gravity = Gravity.TOP | Gravity.CENTER_HORIZONTAL;
@@ -90,10 +95,18 @@ public class ViewerActivity extends Activity {
 
     private void loop() {
         long since = 0;
+        String devQuery = "";
+        if (!device.isEmpty()) {
+            try {
+                devQuery = "&device=" + java.net.URLEncoder.encode(device, "UTF-8");
+            } catch (Exception ignored) {
+            }
+        }
+        final String devLabel = device.isEmpty() ? "Çocuğun telefonu" : device;
         while (running) {
             HttpURLConnection c = null;
             try {
-                c = Net.open(this, "/frame?since=" + since, "GET", 12000);
+                c = Net.open(this, "/frame?since=" + since + devQuery, "GET", 12000);
                 int code = c.getResponseCode();
                 boolean childOn = "1".equals(c.getHeaderField("X-Child"));
                 if (code == 200) {
@@ -107,7 +120,7 @@ public class ViewerActivity extends Activity {
                     final Bitmap bm = BitmapFactory.decodeByteArray(data, 0, data.length);
                     final String st;
                     if (!childOn) {
-                        st = "Çocuğun telefonu bağlı değil — son görüntü (" + (int) age + " sn önce)";
+                        st = devLabel + " bağlı değil — son görüntü (" + (int) age + " sn önce)";
                     } else if (age > 5) {
                         st = (int) age + " sn önceki görüntü";
                     } else {
@@ -122,8 +135,8 @@ public class ViewerActivity extends Activity {
                     });
                 } else if (code == 204) {
                     status(childOn
-                            ? "Çocuğun telefonuna bağlanılıyor…"
-                            : "Çocuğun telefonu bağlı değil (yayın kapalı ya da internet yok)");
+                            ? devLabel + "'a bağlanılıyor…"
+                            : devLabel + " bağlı değil (yayın kapalı ya da internet yok)");
                 } else if (code == 401) {
                     status("Anahtar yanlış: iki telefonda ve sunucuda aynı olmalı");
                     pause(3000);
