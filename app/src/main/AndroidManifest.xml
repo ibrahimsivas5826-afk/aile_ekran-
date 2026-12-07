@@ -23,7 +23,7 @@
         android:allowBackup="false"
         android:icon="@drawable/ic_app"
         android:label="Dartex Aile Ekranı"
-        android:theme="@android:style/Theme.Material.Light.NoActionBar"
+        android:theme="@style/Theme.AileEkran"
         android:usesCleartextTraffic="true">
 
         <!-- QR tarayıcı modülünün (Google Play services) kurulumla birlikte inmesi için (Play Store'dan

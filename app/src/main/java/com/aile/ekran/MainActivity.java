@@ -10,9 +10,12 @@ import android.media.projection.MediaProjectionManager;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
+import android.os.Handler;
+import android.os.Looper;
 import android.os.PowerManager;
 import android.provider.Settings;
 import android.text.InputType;
+import android.view.Gravity;
 import android.view.View;
 import android.widget.Button;
 import android.widget.EditText;
@@ -45,24 +48,111 @@ public class MainActivity extends Activity {
     private EditText serverEt, keyEt;
     private RadioButton childRb, parentRb;
     private LinearLayout actions;
+    private LinearLayout chip;
     private TextView statusTv;
+
+    // Ebeveyn modunda otomatik durum kontrolü için.
+    private final Handler poll = new Handler(Looper.getMainLooper());
+    private boolean lastChildOnline = false;
+    private final Runnable pollRunnable = new Runnable() {
+        @Override
+        public void run() {
+            checkConnection(true);
+            poll.postDelayed(this, 5000);
+        }
+    };
 
     private int dp(int v) {
         return (int) (v * getResources().getDisplayMetrics().density);
     }
 
+    // ---- Görsel yardımcılar: kart, başlık, yardımcı metin, birincil/ikincil düğme ----
+
+    private LinearLayout card() {
+        LinearLayout c = new LinearLayout(this);
+        c.setOrientation(LinearLayout.VERTICAL);
+        c.setBackgroundResource(R.drawable.bg_card);
+        c.setPadding(dp(16), dp(16), dp(16), dp(16));
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
+        lp.bottomMargin = dp(16);
+        c.setLayoutParams(lp);
+        return c;
+    }
+
+    private TextView sectionTitle(String s) {
+        TextView t = new TextView(this);
+        t.setText(s);
+        t.setTextColor(getResources().getColor(R.color.text_primary));
+        t.setTextSize(16);
+        t.setTypeface(t.getTypeface(), android.graphics.Typeface.BOLD);
+        t.setPadding(0, 0, 0, dp(8));
+        return t;
+    }
+
     private TextView label(String s) {
         TextView t = new TextView(this);
         t.setText(s);
-        t.setPadding(0, dp(14), 0, dp(4));
+        t.setTextColor(getResources().getColor(R.color.text_secondary));
+        t.setTextSize(13);
+        t.setPadding(0, dp(10), 0, dp(4));
         return t;
     }
 
     private Button btn(String s, View.OnClickListener l) {
         Button b = new Button(this);
         b.setText(s);
+        b.setAllCaps(false);
+        b.setBackgroundResource(R.drawable.bg_button_secondary);
+        b.setTextColor(getResources().getColor(R.color.primary));
+        b.setPadding(dp(16), dp(12), dp(16), dp(12));
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
+        lp.topMargin = dp(8);
+        b.setLayoutParams(lp);
         b.setOnClickListener(l);
         return b;
+    }
+
+    private Button btnPrimary(String s, View.OnClickListener l) {
+        Button b = btn(s, l);
+        b.setBackgroundResource(R.drawable.bg_button_primary);
+        b.setTextColor(getResources().getColor(R.color.text_on_primary));
+        b.setTypeface(b.getTypeface(), android.graphics.Typeface.BOLD);
+        return b;
+    }
+
+    /** Durum rozetini (nokta + yazı) belirtilen renk ve metinle günceller. kind: green/gray/red/amber */
+    private void setChip(String text, String kind) {
+        chip.removeAllViews();
+        chip.setOrientation(LinearLayout.HORIZONTAL);
+        chip.setGravity(Gravity.CENTER_VERTICAL);
+        chip.setPadding(dp(12), dp(8), dp(12), dp(8));
+        int pillRes, dotRes;
+        if ("green".equals(kind)) {
+            pillRes = R.drawable.bg_status_green;
+            dotRes = R.drawable.dot_green;
+        } else if ("red".equals(kind)) {
+            pillRes = R.drawable.bg_status_red;
+            dotRes = R.drawable.dot_red;
+        } else if ("amber".equals(kind)) {
+            pillRes = R.drawable.bg_status_amber;
+            dotRes = R.drawable.dot_amber;
+        } else {
+            pillRes = R.drawable.bg_status_gray;
+            dotRes = R.drawable.dot_gray;
+        }
+        chip.setBackgroundResource(pillRes);
+        View dot = new View(this);
+        LinearLayout.LayoutParams dlp = new LinearLayout.LayoutParams(dp(10), dp(10));
+        dlp.rightMargin = dp(8);
+        dot.setLayoutParams(dlp);
+        dot.setBackgroundResource(dotRes);
+        chip.addView(dot);
+        TextView tv = new TextView(this);
+        tv.setText(text);
+        tv.setTextColor(getResources().getColor(R.color.text_primary));
+        chip.addView(tv);
     }
 
     @Override
@@ -78,50 +168,82 @@ public class MainActivity extends Activity {
         // yeniden katilmayi dener.
         KeepAlive.schedule(this);
 
+        LinearLayout outer = new LinearLayout(this);
+        outer.setOrientation(LinearLayout.VERTICAL);
+
+        // Üst başlık çubuğu
+        LinearLayout header = new LinearLayout(this);
+        header.setOrientation(LinearLayout.HORIZONTAL);
+        header.setGravity(Gravity.CENTER_VERTICAL);
+        header.setBackgroundColor(getResources().getColor(R.color.primary));
+        header.setPadding(dp(20), dp(22), dp(20), dp(22));
+        TextView title = new TextView(this);
+        title.setText("Dartex Aile Ekranı");
+        title.setTextSize(20);
+        title.setTypeface(title.getTypeface(), android.graphics.Typeface.BOLD);
+        title.setTextColor(getResources().getColor(R.color.text_on_primary));
+        header.addView(title);
+        outer.addView(header, new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT));
+
         ScrollView sv = new ScrollView(this);
         LinearLayout root = new LinearLayout(this);
         root.setOrientation(LinearLayout.VERTICAL);
-        root.setPadding(dp(20), dp(40), dp(20), dp(20));
+        root.setPadding(dp(16), dp(16), dp(16), dp(16));
         sv.addView(root);
+        outer.addView(sv, new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f));
 
-        TextView title = new TextView(this);
-        title.setText("Dartex Aile Ekranı");
-        title.setTextSize(26);
-        root.addView(title);
+        // Durum kartı
+        LinearLayout statusCard = card();
+        statusCard.addView(sectionTitle("Durum"));
+        chip = new LinearLayout(this);
+        statusCard.addView(chip);
+        statusTv = new TextView(this);
+        statusTv.setTextColor(getResources().getColor(R.color.text_secondary));
+        statusTv.setPadding(0, dp(10), 0, 0);
+        statusCard.addView(statusTv);
+        root.addView(statusCard);
 
-        root.addView(btn("1) Tailscale'i Aç / Kur", new View.OnClickListener() {
-            @Override
-            public void onClick(View v) {
-                TailscaleHelper.openOrInstall(MainActivity.this);
-            }
-        }));
-
-        root.addView(btn("2) QR ile Kur (Kodu Tara)", new View.OnClickListener() {
+        // Hızlı kurulum kartı
+        LinearLayout setupCard = card();
+        setupCard.addView(sectionTitle("Hızlı kurulum"));
+        setupCard.addView(btnPrimary("📷  QR ile Kur (Kodu Tara)", new View.OnClickListener() {
             @Override
             public void onClick(View v) {
                 scanQr();
             }
         }));
-        root.addView(label("Yukarıdaki düğme ile diğer telefondaki QR kodu okut — adres ve anahtar otomatik dolar. "
-                + "QR yoksa/çalışmazsa aşağıya elle de yazabilirsin."));
+        setupCard.addView(label("Diğer telefondaki QR kodu okut — adres ve anahtar otomatik dolar, "
+                + "Tailscale de varsa hesaba girmeden otomatik bağlanır."));
+        setupCard.addView(btn("Tailscale'i Aç / Kur", new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                TailscaleHelper.openOrInstall(MainActivity.this);
+            }
+        }));
+        root.addView(setupCard);
 
-        root.addView(label("Ebeveyn telefonunun adresi (örn. http://100.x.y.z:8080)\n"
-                + "ÇOCUĞUN telefonunda doldur. Ebeveyn telefonunda BOŞ bırak (sunucu bu telefonda çalışır)."));
+        // Elle ayarlar kartı
+        LinearLayout manualCard = card();
+        manualCard.addView(sectionTitle("Elle ayarlar (QR çalışmazsa)"));
+        manualCard.addView(label("Ebeveyn telefonunun adresi (örn. http://100.x.y.z:8080) — "
+                + "ÇOCUĞUN telefonunda doldur, ebeveyn telefonunda BOŞ bırak."));
         serverEt = new EditText(this);
         serverEt.setSingleLine(true);
         serverEt.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_URI);
         String shown = Config.server(this);
         if (shown.equals(Config.LOCAL)) shown = "";
         serverEt.setText(shown);
-        root.addView(serverEt);
+        manualCard.addView(serverEt);
 
-        root.addView(label("Ortak anahtar (iki telefonda ve sunucuda aynı)"));
+        manualCard.addView(label("Ortak anahtar (iki telefonda ve sunucuda aynı)"));
         keyEt = new EditText(this);
         keyEt.setSingleLine(true);
         keyEt.setText(Config.key(this));
-        root.addView(keyEt);
+        manualCard.addView(keyEt);
 
-        root.addView(label("Bu telefon kimin?"));
+        manualCard.addView(label("Bu telefon kimin?"));
         RadioGroup rg = new RadioGroup(this);
         childRb = new RadioButton(this);
         childRb.setId(View.generateViewId());
@@ -131,34 +253,41 @@ public class MainActivity extends Activity {
         parentRb.setText("BENİM telefonum (çocuğun ekranını izle)");
         rg.addView(childRb);
         rg.addView(parentRb);
-        root.addView(rg);
+        manualCard.addView(rg);
         String mode = Config.mode(this);
         if ("child".equals(mode)) childRb.setChecked(true);
         if ("parent".equals(mode)) parentRb.setChecked(true);
 
-        root.addView(btn("Kaydet", new View.OnClickListener() {
+        manualCard.addView(btnPrimary("Kaydet", new View.OnClickListener() {
             @Override
             public void onClick(View v) {
                 save();
             }
         }));
+        root.addView(manualCard);
 
+        // Moda özel eylemler kartı
+        LinearLayout actionsCard = card();
+        actionsCard.addView(sectionTitle("Yapılacaklar"));
         actions = new LinearLayout(this);
         actions.setOrientation(LinearLayout.VERTICAL);
-        root.addView(actions);
+        actionsCard.addView(actions);
+        root.addView(actionsCard);
 
-        statusTv = new TextView(this);
-        statusTv.setPadding(0, dp(16), 0, 0);
-        root.addView(statusTv);
-
-        root.addView(btn("Son hatayı göster / kopyala", new View.OnClickListener() {
+        TextView crashLink = new TextView(this);
+        crashLink.setText("Son hatayı göster / kopyala");
+        crashLink.setTextColor(getResources().getColor(R.color.text_secondary));
+        crashLink.setTextSize(12);
+        crashLink.setPadding(dp(4), dp(8), dp(4), dp(24));
+        crashLink.setOnClickListener(new View.OnClickListener() {
             @Override
             public void onClick(View v) {
                 showLastCrash();
             }
-        }));
+        });
+        root.addView(crashLink);
 
-        setContentView(sv);
+        setContentView(outer);
         buildActions();
 
         applyServices();
@@ -175,6 +304,16 @@ public class MainActivity extends Activity {
         applyServices(); // izin ayarlarından dönüşte servisi yeniden tetikle (yeni izni yakalasın)
         checkPendingTailscaleJoin();
         refresh();
+        if ("parent".equals(Config.mode(this))) {
+            poll.removeCallbacks(pollRunnable);
+            poll.post(pollRunnable);
+        }
+    }
+
+    @Override
+    protected void onPause() {
+        super.onPause();
+        poll.removeCallbacks(pollRunnable);
     }
 
     /** Tailscale kurulumuna gönderilip bekleyen bir authkey varsa, kurulum bittiyse şimdi dener. */
@@ -207,6 +346,27 @@ public class MainActivity extends Activity {
         Toast.makeText(this, "Kaydedildi", Toast.LENGTH_SHORT).show();
         buildActions();
         refresh();
+        if ("parent".equals(mode)) {
+            poll.removeCallbacks(pollRunnable);
+            poll.post(pollRunnable);
+        } else {
+            // Çocuk telefonu: kaydeder kaydetmez bağlantıyı birkaç kez otomatik dene, kullanıcı
+            // elle düğmeye basmak zorunda kalmasın — "QR okutunca direkt bağlansın" isteği için.
+            poll.removeCallbacks(pollRunnable);
+            checkConnection(false);
+            poll.postDelayed(new Runnable() {
+                @Override
+                public void run() {
+                    checkConnection(false);
+                }
+            }, 6000);
+            poll.postDelayed(new Runnable() {
+                @Override
+                public void run() {
+                    checkConnection(false);
+                }
+            }, 15000);
+        }
     }
 
     /** Moda göre doğru arka plan servisini başlatır / durdurur. */
@@ -258,7 +418,7 @@ public class MainActivity extends Activity {
                     askPermissions();
                 }
             }));
-            actions.addView(btn("2) Ekran paylaşımını başlat", new View.OnClickListener() {
+            actions.addView(btnPrimary("2) Ekran paylaşımını başlat", new View.OnClickListener() {
                 @Override
                 public void onClick(View v) {
                     startCapture();
@@ -269,6 +429,12 @@ public class MainActivity extends Activity {
                 public void onClick(View v) {
                     stopService(new Intent(MainActivity.this, CaptureService.class));
                     refresh();
+                }
+            }));
+            actions.addView(btn("Bağlantıyı dene", new View.OnClickListener() {
+                @Override
+                public void onClick(View v) {
+                    checkConnection(false);
                 }
             }));
             actions.addView(label("3) Telefon bağlantıyı koparmasın diye (özellikle Xiaomi/Redmi):"));
@@ -301,13 +467,13 @@ public class MainActivity extends Activity {
                     askPermissions();
                 }
             }));
-            actions.addView(btn("Eşleştirme kodunu göster (QR)", new View.OnClickListener() {
+            actions.addView(btnPrimary("Eşleştirme kodunu göster (QR)", new View.OnClickListener() {
                 @Override
                 public void onClick(View v) {
                     startActivity(new Intent(MainActivity.this, QrShowActivity.class));
                 }
             }));
-            actions.addView(btn("Çocuğun ekranını aç", new View.OnClickListener() {
+            actions.addView(btnPrimary("Çocuğun ekranını aç", new View.OnClickListener() {
                 @Override
                 public void onClick(View v) {
                     startActivity(new Intent(MainActivity.this, ViewerActivity.class));
@@ -316,7 +482,7 @@ public class MainActivity extends Activity {
             actions.addView(btn("Bağlantıyı dene", new View.OnClickListener() {
                 @Override
                 public void onClick(View v) {
-                    testConnection();
+                    checkConnection(false);
                 }
             }));
             actions.addView(btn("Arama kayıtlarını gör", new View.OnClickListener() {
@@ -340,24 +506,31 @@ public class MainActivity extends Activity {
             actions.addView(label("Bağlantı kopuyorsa bu telefonda da yukarıdaki iki ayarı yap ve Son "
                     + "Uygulamalar ekranında hem bu uygulamayı hem Tailscale'i kilitle — ikisi de her iki telefonda "
                     + "arka planda açık kalmalı."));
+        } else {
+            actions.addView(label("Önce yukarıdan ayarları doldurup Kaydet'e bas."));
         }
     }
 
     private void refresh() {
         String mode = Config.mode(this);
         if ("child".equals(mode)) {
-            statusTv.setText("Kilit açılış bildirimi: açık\nEkran paylaşımı: "
-                    + (CaptureService.running ? "açık" : "kapalı (2. adımı yap)"));
+            boolean sharing = CaptureService.running;
+            setChip(sharing ? "Ekran paylaşımı açık" : "Ekran paylaşımı kapalı", sharing ? "green" : "gray");
+            statusTv.setText("Kilit açılış bildirimi: açık" + (sharing ? "" : "\n(2. adımı yaparsan ekran paylaşımı da açılır)"));
         } else if ("parent".equals(mode)) {
             if (Config.usesLocalRelay(this)) {
                 String addr = myAddresses();
-                statusTv.setText("Sunucu bu telefonda: " + (RelayService.running ? "çalışıyor" : "başlatılıyor…")
-                        + "\n\nÇOCUĞUN telefonuna yazacağın adres:\n"
-                        + (addr.isEmpty() ? "(Tailscale bağlı görünmüyor; Tailscale uygulamasını açıp bağlan)" : addr));
+                boolean up = RelayService.running;
+                setChip(up ? "Sunucu çalışıyor" : "Sunucu başlatılıyor…", up ? "green" : "amber");
+                statusTv.setText(addr.isEmpty()
+                        ? "Tailscale bağlı görünmüyor; Tailscale uygulamasını açıp bağlan."
+                        : "ÇOCUĞUN telefonuna yazacağın adres:\n" + addr);
             } else {
-                statusTv.setText("Ebeveyn modu (harici sunucu). \"Çocuğun ekranını aç\" ile izle.");
+                setChip("Ebeveyn modu (harici sunucu)", "gray");
+                statusTv.setText("\"Çocuğun ekranını aç\" ile izle.");
             }
         } else {
+            setChip("Ayar yok", "gray");
             statusTv.setText("Önce ayarları doldurup Kaydet'e bas.");
         }
     }
@@ -552,26 +725,41 @@ public class MainActivity extends Activity {
                 .show();
     }
 
-    private void testConnection() {
-        statusTv.setText("Bağlantı deneniyor…");
+    /** Sunucuya /status ile bağlanmayı dener, durumu rozette ve metinde gösterir.
+     * auto=true ise otomatik (periyodik) kontrol; sadece ebeveyn-çocuk geçişinde Toast gösterir. */
+    private void checkConnection(final boolean auto) {
+        if (!auto) setChip("Bağlantı deneniyor…", "amber");
         new Thread(new Runnable() {
             @Override
             public void run() {
                 String msg;
+                String chipText;
+                String chipKind;
+                boolean childOnline = false;
                 try {
                     JSONObject o = new JSONObject(Net.get(MainActivity.this, "/status", 8000));
                     String last = o.optString("last_unlock", "");
-                    msg = "Sunucu tamam.\nÇocuğun telefonu: "
-                            + (o.optBoolean("child_online") ? "bağlı" : "bağlı değil")
-                            + "\nSon açılış: " + (last.isEmpty() ? "henüz yok" : last);
+                    childOnline = o.optBoolean("child_online");
+                    msg = "Sunucu tamam.\nSon açılış: " + (last.isEmpty() ? "henüz yok" : last);
+                    chipText = childOnline ? "Çocuğun telefonu bağlı" : "Sunucu açık, çocuk henüz bağlı değil";
+                    chipKind = childOnline ? "green" : "amber";
                 } catch (Exception e) {
                     msg = "Bağlanılamadı: " + e.getMessage() + "\n(Adres ve anahtarı kontrol et)";
+                    chipText = "Bağlanamadı";
+                    chipKind = "red";
                 }
-                final String m = msg;
+                final String m = msg, ct = chipText, ck = chipKind;
+                final boolean online = childOnline;
                 runOnUiThread(new Runnable() {
                     @Override
                     public void run() {
+                        setChip(ct, ck);
                         statusTv.setText(m);
+                        if (auto && "parent".equals(Config.mode(MainActivity.this))
+                                && online && !lastChildOnline) {
+                            Toast.makeText(MainActivity.this, "Çocuğun telefonu bağlandı!", Toast.LENGTH_SHORT).show();
+                        }
+                        lastChildOnline = online;
                     }
                 });
             }

@@ -38,43 +38,75 @@ public class QrShowActivity extends Activity {
     protected void onCreate(Bundle b) {
         super.onCreate(b);
 
+        LinearLayout outer = new LinearLayout(this);
+        outer.setOrientation(LinearLayout.VERTICAL);
+        outer.setBackgroundColor(getResources().getColor(R.color.bg));
+
+        LinearLayout header = new LinearLayout(this);
+        header.setGravity(Gravity.CENTER_VERTICAL);
+        header.setBackgroundColor(getResources().getColor(R.color.primary));
+        header.setPadding(dp(20), dp(22), dp(20), dp(22));
+        TextView title = new TextView(this);
+        title.setText("Eşleştirme Kodu");
+        title.setTextSize(20);
+        title.setTypeface(title.getTypeface(), android.graphics.Typeface.BOLD);
+        title.setTextColor(getResources().getColor(R.color.text_on_primary));
+        header.addView(title);
+        outer.addView(header);
+
         ScrollView sv = new ScrollView(this);
         LinearLayout root = new LinearLayout(this);
         root.setOrientation(LinearLayout.VERTICAL);
-        root.setPadding(40, 40, 40, 40);
+        root.setPadding(dp(16), dp(16), dp(16), dp(16));
         sv.addView(root);
+        outer.addView(sv, new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.MATCH_PARENT));
 
         addr = Config.usesLocalRelay(this) ? firstLocalAddress() : Config.server(this);
         key = Config.key(this);
 
         if (addr == null || addr.isEmpty() || key.isEmpty()) {
+            LinearLayout warnCard = card();
             TextView status = new TextView(this);
             status.setText("Önce ana ekranda anahtarı yazıp Kaydet'e bas,\nTailscale'in bağlı olduğundan emin ol.");
             status.setGravity(Gravity.CENTER);
-            status.setPadding(0, 200, 0, 0);
-            root.addView(status);
-            setContentView(sv);
+            warnCard.addView(status);
+            root.addView(warnCard);
+            setContentView(outer);
             return;
         }
 
+        LinearLayout qrCard = card();
         qrBox = new FrameLayout(this);
-        root.addView(qrBox, new LinearLayout.LayoutParams(
+        qrCard.addView(qrBox, new LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT, dp(320)));
 
         TextView caption = new TextView(this);
         caption.setText("Çocuğun telefonunda \"QR ile Kur\" düğmesiyle bu kodu okut.\n\n" + addr);
+        caption.setTextColor(getResources().getColor(R.color.text_secondary));
         caption.setGravity(Gravity.CENTER);
-        caption.setPadding(0, dp(12), 0, dp(24));
-        root.addView(caption);
+        caption.setPadding(0, dp(12), 0, 0);
+        qrCard.addView(caption);
+        root.addView(qrCard);
+
+        LinearLayout tsCard = card();
+        TextView tsTitle = new TextView(this);
+        tsTitle.setText("Hesapsız otomatik bağlantı (önerilir)");
+        tsTitle.setTextColor(getResources().getColor(R.color.text_primary));
+        tsTitle.setTextSize(16);
+        tsTitle.setTypeface(tsTitle.getTypeface(), android.graphics.Typeface.BOLD);
+        tsTitle.setPadding(0, 0, 0, dp(8));
+        tsCard.addView(tsTitle);
 
         TextView tsLabel = new TextView(this);
-        tsLabel.setText("İsteğe bağlı: çocuğun telefonu Tailscale'e HİÇ GİRİŞ YAPMADAN otomatik katılsın.\n"
-                + "login.tailscale.com/admin/settings/keys sayfasından bir erişim kodu (authkey) üret, "
-                + "aşağıya yapıştır. Bu kodu kimseyle paylaşma; bittiğinde panelden iptal edebilirsin.");
-        tsLabel.setPadding(0, dp(8), 0, dp(8));
-        root.addView(tsLabel);
+        tsLabel.setText("Çocuğun telefonu Tailscale'e HİÇ GİRİŞ YAPMADAN otomatik katılsın: "
+                + "aşağıdaki düğmeyle açılan sayfadan (login.tailscale.com) bir erişim kodu (authkey) üret, "
+                + "kopyala, kutuya yapıştır. Bu kodu kimseyle paylaşma; bittiğinde panelden iptal edebilirsin.");
+        tsLabel.setTextColor(getResources().getColor(R.color.text_secondary));
+        tsLabel.setTextSize(13);
+        tsCard.addView(tsLabel);
 
-        root.addView(btn("Tailscale panelini aç (kod üretmek için)", new View.OnClickListener() {
+        tsCard.addView(btn("Tailscale panelini aç (kod üretmek için)", new View.OnClickListener() {
             @Override
             public void onClick(View v) {
                 startActivity(new Intent(Intent.ACTION_VIEW,
@@ -87,18 +119,43 @@ public class QrShowActivity extends Activity {
         tsKeyEt.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_VISIBLE_PASSWORD);
         tsKeyEt.setHint("tskey-auth-... (boş bırakılabilir)");
         tsKeyEt.setText(Config.tsAuthKey(this));
-        root.addView(tsKeyEt);
+        LinearLayout.LayoutParams elp = new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
+        elp.topMargin = dp(8);
+        tsKeyEt.setLayoutParams(elp);
+        tsCard.addView(tsKeyEt);
 
-        root.addView(btn("QR'ı güncelle", new View.OnClickListener() {
+        tsCard.addView(btnPrimary("QR'ı güncelle", new View.OnClickListener() {
             @Override
             public void onClick(View v) {
                 Config.setTsAuthKey(QrShowActivity.this, tsKeyEt.getText().toString().trim());
                 drawQr();
             }
         }));
+        root.addView(tsCard);
 
-        setContentView(sv);
+        setContentView(outer);
         drawQr();
+    }
+
+    private LinearLayout card() {
+        LinearLayout c = new LinearLayout(this);
+        c.setOrientation(LinearLayout.VERTICAL);
+        c.setBackgroundResource(R.drawable.bg_card);
+        c.setPadding(dp(16), dp(16), dp(16), dp(16));
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
+        lp.bottomMargin = dp(16);
+        c.setLayoutParams(lp);
+        return c;
+    }
+
+    private Button btnPrimary(String s, View.OnClickListener l) {
+        Button b = btn(s, l);
+        b.setBackgroundResource(R.drawable.bg_button_primary);
+        b.setTextColor(getResources().getColor(R.color.text_on_primary));
+        b.setTypeface(b.getTypeface(), android.graphics.Typeface.BOLD);
+        return b;
     }
 
     private void drawQr() {
@@ -133,6 +190,14 @@ public class QrShowActivity extends Activity {
     private Button btn(String s, View.OnClickListener l) {
         Button bt = new Button(this);
         bt.setText(s);
+        bt.setAllCaps(false);
+        bt.setBackgroundResource(R.drawable.bg_button_secondary);
+        bt.setTextColor(getResources().getColor(R.color.primary));
+        bt.setPadding(dp(16), dp(12), dp(16), dp(12));
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
+        lp.topMargin = dp(8);
+        bt.setLayoutParams(lp);
         bt.setOnClickListener(l);
         return bt;
     }
