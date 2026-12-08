@@ -319,9 +319,9 @@ public class MainActivity extends Activity {
         c.addView(title("Çocuk telefonu kurulumu"));
 
         if (Pairing.tailscaleIps().isEmpty()) {
-            c.addView(warn("Bu telefonda Tailscale bağlı değil. Önce Tailscale'i açıp bağlan "
-                    + "(üstte anahtar/VPN simgesi görünmeli), sonra buraya dön."));
-            c.addView(btn("Tailscale'i aç / kur", v -> TailscaleHelper.openOrInstall(this)));
+            c.addView(warn("Bu telefonda Tailscale bağlı değil. Sorun değil: ebeveyn telefonuyla AYNI Wi-Fi'dayken "
+                    + "yine bağlanır. Evden çıkınca da bağlı kalsın istiyorsan Tailscale'i bağla."));
+            c.addView(btn("Tailscale'i Google girişi olmadan bağla (Family Link için)", v -> showTailscaleNoLoginHelp()));
         }
 
         c.addView(label("1) Bu telefona bir isim ver (her çocuk telefonuna FARKLI isim):"));
@@ -366,7 +366,7 @@ public class MainActivity extends Activity {
             return;
         }
         String ip = Pairing.ipOfServer(parsed[0]);
-        if (Pairing.tailscaleIps().contains(ip)) {
+        if (Pairing.tailscaleIps().contains(ip) || Pairing.lanIps().contains(ip)) {
             Toast.makeText(this, "Bu kod BU telefonun kendi adresi! EBEVEYN telefonunda görünen kodu gir.",
                     Toast.LENGTH_LONG).show();
             return;
@@ -438,6 +438,7 @@ public class MainActivity extends Activity {
         k.addView(btn("İzinleri ver (bildirim, arama kaydı, pil)", v -> askPermissions()));
         k.addView(btn("Pil kısıtlamasını kaldır", v -> askBattery()));
         k.addView(btn("Otomatik başlatma ekranını aç (Xiaomi/Poco)", v -> openAutostartSettings()));
+        k.addView(btnPrimary("Tailscale'i \"her zaman açık\" yap", v -> showAlwaysOnVpnHelp()));
         k.addView(btn("Tailscale pil / arka plan ayarları", v -> openAppInfo(TailscaleHelper.PKG)));
         k.addView(label("Son olarak: Son Uygulamalar ekranında hem bu uygulamayı hem Tailscale'i kilitle "
                 + "(karta uzun bas → kilit simgesi). Bu son adım otomatik yapılamıyor."));
@@ -447,17 +448,21 @@ public class MainActivity extends Activity {
     // ---------------- ebeveyn
 
     private void buildParent() {
-        List<String> ips = Pairing.tailscaleIps();
-        lastParentIp = ips.isEmpty() ? "" : ips.get(0);
+        List<String> ts = Pairing.tailscaleIps();
+        String codeIp = Pairing.codeIp();
+        lastParentIp = codeIp;
 
         LinearLayout code = card();
         code.addView(title("Eşleştirme kodu"));
-        if (ips.isEmpty()) {
-            code.addView(warn("Bu telefonda Tailscale bağlı değil — çocuk telefonları sana ulaşamaz. "
-                    + "Tailscale'i açıp bağlan; kod burada görünecek."));
-            code.addView(btnPrimary("Tailscale'i aç", v -> TailscaleHelper.openOrInstall(this)));
+        if (ts.isEmpty()) {
+            code.addView(warn("Tailscale bu telefonda kapalı: çocuk telefonları şu an sadece AYNI Wi-Fi'dayken "
+                    + "bağlanabilir. Uygulama Tailscale'i kendisi açmayı deniyor."));
+            code.addView(btn("Tailscale'i aç", v -> TailscaleHelper.openOrInstall(this)));
+        }
+        if (codeIp.isEmpty()) {
+            code.addView(warn("Bu telefon ne Wi-Fi'a ne Tailscale'e bağlı. Birine bağlanınca kod burada görünecek."));
         } else {
-            final String c = Pairing.makeCode(ips.get(0), Config.key(this));
+            final String c = Pairing.makeCode(codeIp, Config.key(this));
             TextView big = new TextView(this);
             big.setText(c);
             big.setTextSize(30);
@@ -571,15 +576,9 @@ public class MainActivity extends Activity {
     private void childTick() {
         String kind, text, detail, fix;
         try {
-            List<String> ips = Pairing.tailscaleIps();
+            List<String> ts = Pairing.tailscaleIps();
             String serverIp = Pairing.ipOfServer(Config.server(this));
-            if (ips.isEmpty()) {
-                kind = "red";
-                text = "Tailscale bağlı değil";
-                detail = "Bu telefonda Tailscale kapalı ya da giriş yapılmamış. Ebeveyn telefonuna ancak "
-                        + "Tailscale üzerinden ulaşılabilir.";
-                fix = "tailscale";
-            } else if (ips.contains(serverIp)) {
+            if (ts.contains(serverIp) || Pairing.lanIps().contains(serverIp)) {
                 kind = "red";
                 text = "Yanlış kod girilmiş";
                 detail = "Girilen adres BU telefonun kendi adresi. Ebeveyn telefonunda görünen kodu gir.";
@@ -589,21 +588,31 @@ public class MainActivity extends Activity {
                     Net.get(this, "/ping", 7000);
                     kind = "green";
                     text = "Ebeveyn telefonuna bağlı";
-                    detail = "Telefon açılınca ebeveyne bildirim gider.";
-                    fix = "";
-                } catch (java.io.IOException e) {
-                    String m = String.valueOf(e.getMessage());
-                    if (m.contains("401")) {
-                        kind = "red";
-                        text = "Eşleştirme kodu yanlış";
-                        detail = "Ebeveyn telefonu bu kodu kabul etmiyor. Ebeveyn telefonunda görünen kodu tekrar gir.";
-                        fix = "repair";
+                    if (Net.viaLan(this)) {
+                        detail = "Ev Wi-Fi'ı üzerinden bağlı. Telefon açılınca ebeveyne bildirim gider."
+                                + (ts.isEmpty() ? " Evden çıkınca da bağlı kalsın istersen Tailscale'i bağla." : "");
+                        fix = ts.isEmpty() ? "tsnologin" : "";
                     } else {
-                        kind = "red";
-                        text = "Ebeveyn telefonuna ulaşılamıyor";
+                        detail = "Tailscale üzerinden bağlı (evde de dışarıda da çalışır). Telefon açılınca "
+                                + "ebeveyne bildirim gider.";
+                        fix = "";
+                    }
+                } catch (Net.HttpError e) {
+                    kind = "red";
+                    text = "Eşleştirme kodu yanlış";
+                    detail = "Ebeveyn telefonu bu kodu kabul etmiyor. Ebeveyn telefonunda görünen kodu tekrar gir.";
+                    fix = "repair";
+                } catch (java.io.IOException e) {
+                    kind = "red";
+                    text = "Ebeveyn telefonuna ulaşılamıyor";
+                    if (ts.isEmpty()) {
+                        detail = "Bu telefonda Tailscale kapalı ve ebeveyn telefonu bu Wi-Fi'da bulunamadı. "
+                                + "İkisi aynı Wi-Fi'da mı? Ebeveyn telefonunda Dartex Aile Ekranı açık mı?";
+                        fix = "tsopen+tsnologin+repair";
+                    } else {
                         detail = "Ebeveyn telefonunda Dartex Aile Ekranı ve Tailscale açık mı? İki telefon aynı "
-                                + "Tailscale hesabında mı? Kod doğru mu?";
-                        fix = "repair+tailscale";
+                                + "Tailscale hesabında mı?";
+                        fix = "repair";
                     }
                 }
             }
@@ -628,8 +637,11 @@ public class MainActivity extends Activity {
                         rebuild();
                     }));
                 }
-                if (f.contains("tailscale")) {
+                if (f.contains("tsopen")) {
                     fixBox.addView(btn("Tailscale'i aç", v -> TailscaleHelper.openOrInstall(this)));
+                }
+                if (f.contains("tsnologin")) {
+                    fixBox.addView(btn("Tailscale'i Google girişi olmadan bağla", v -> showTailscaleNoLoginHelp()));
                 }
             }
         });
@@ -645,10 +657,10 @@ public class MainActivity extends Activity {
         }
         final JSONObject o = st;
         final String error = err;
-        final List<String> ips = Pairing.tailscaleIps();
+        final String ip = Pairing.codeIp();
+        TailscaleHelper.ensureConnected(this);
         runOnUiThread(() -> {
             ticking = false;
-            String ip = ips.isEmpty() ? "" : ips.get(0);
             if (lastParentIp != null && !ip.equals(lastParentIp)) {
                 rebuild(); // Tailscale sonradan bağlandı / adres değişti: kodu güncelle
                 return;
@@ -1015,6 +1027,68 @@ public class MainActivity extends Activity {
         } catch (Exception e) {
             Toast.makeText(this, "Ayarlar açılamadı: " + e.getMessage(), Toast.LENGTH_LONG).show();
         }
+    }
+
+    /** Android'in kendi "Her zaman açık VPN" ayarı: sistem Tailscale'i kapatırsa kendisi geri açar. */
+    private void showAlwaysOnVpnHelp() {
+        new AlertDialog.Builder(this)
+                .setTitle("Tailscale her zaman açık kalsın")
+                .setMessage("Açılacak VPN ekranında:\n\n"
+                        + "1) \"Tailscale\" satırının yanındaki DİŞLİ simgesine dokun.\n"
+                        + "2) \"Her zaman açık VPN\" (Always-on VPN) seçeneğini AÇ.\n"
+                        + "3) \"VPN olmadan bağlantıları engelle\" seçeneğini KAPALI bırak (açarsan Tailscale "
+                        + "koptuğunda telefonun interneti de gider).\n\n"
+                        + "Bunu hem bu telefonda hem diğer telefonlarda yap. Böylece Android Tailscale'i "
+                        + "kapatsa bile kendisi yeniden açar. Ayrıca bu uygulama da Tailscale kapanınca "
+                        + "en geç 1 dakika içinde yeniden açmayı dener.")
+                .setPositiveButton("VPN ayarlarını aç", (d, w) -> {
+                    try {
+                        startActivity(new Intent(Settings.ACTION_VPN_SETTINGS));
+                    } catch (Exception e) {
+                        try {
+                            startActivity(new Intent(Settings.ACTION_WIRELESS_SETTINGS));
+                        } catch (Exception ignored) {
+                        }
+                    }
+                })
+                .setNegativeButton("Kapat", null)
+                .show();
+    }
+
+    /**
+     * Family Link'li telefonda Tailscale'e Google ile giriş yapılamıyor ("beklenmedik hata").
+     * Tailscale'in iki resmi yolu tarayıcı/Google girişi istemez: erişim kodu (auth key) ve
+     * başka cihazdan QR ile onay. Erişim kodu QR'dan geldiyse panoya kopyalanır.
+     */
+    private void showTailscaleNoLoginHelp() {
+        String key = Config.tsAuthKey(this);
+        if (key.isEmpty()) key = pendingTsKey;
+        boolean copied = false;
+        if (!key.isEmpty()) {
+            ClipboardManager cm = (ClipboardManager) getSystemService(CLIPBOARD_SERVICE);
+            cm.setPrimaryClip(ClipData.newPlainText("tailscale", key));
+            copied = true;
+        }
+        String msg = "Bu telefonda hiçbir hesaba giriş yapılmaz, Family Link engel olmaz.\n\n"
+                + "YOL 1 — Erişim kodu:\n"
+                + (copied
+                ? "• Erişim kodu panoya kopyalandı.\n"
+                : "• Ebeveyn telefonunda: Dartex Aile Ekranı → \"QR kodu göster\" → \"Tailscale panelini aç\" → "
+                + "\"Generate auth key\" → kodu kopyala ve bu telefona mesajla gönder, burada kopyala.\n")
+                + "• Bu telefonda Tailscale'i aç. \"Sign in with Google\"a BASMA.\n"
+                + "• Sağ üstteki ayarlar/profil simgesi → \"Accounts\" → sağ üstteki üç nokta (⋮) → "
+                + "\"Use an auth key\" → kodu yapıştır → \"Add account\".\n\n"
+                + "YOL 2 — Ebeveyn telefonundan onay:\n"
+                + "• Bu telefonda Tailscale'de \"Log in\"e bas; bir QR kod ve altında bir kod çıkar.\n"
+                + "• Ebeveyn telefonunda login.tailscale.com/admin/machines → \"Add device\" → \"Client device\" → "
+                + "\"Android\" → \"Input code\" sekmesi → buradaki kodu yaz → \"Submit\".\n\n"
+                + "Bağlanınca ekranın üstünde anahtar (VPN) simgesi görünür.";
+        new AlertDialog.Builder(this)
+                .setTitle("Tailscale'i Google girişi olmadan bağla")
+                .setMessage(msg)
+                .setPositiveButton("Tailscale'i aç", (d, w) -> TailscaleHelper.openOrInstall(this))
+                .setNegativeButton("Kapat", null)
+                .show();
     }
 
     private void showLastCrash() {

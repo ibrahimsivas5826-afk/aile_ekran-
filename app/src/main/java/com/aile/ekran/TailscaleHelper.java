@@ -32,6 +32,37 @@ class TailscaleHelper {
         }
     }
 
+    private static volatile long lastConnect = 0;
+
+    /**
+     * Tailscale kapanmışsa (telefon pil tasarrufu için öldürmüşse) yeniden bağlanmasını ister.
+     * Tailscale'in kendi uygulamasında Tasker/otomasyon için bulunan CONNECT_VPN yayınını kullanır;
+     * VPN izni daha önce bir kere verildiği için ekrana bir şey sormadan bağlanır. Dakikada en fazla
+     * bir kez dener; Tailscale zaten bağlıysa hiçbir şey yapmaz.
+     */
+    static void ensureConnected(Context c) {
+        try {
+            android.content.SharedPreferences sp =
+                    c.getApplicationContext().getSharedPreferences("ts", Context.MODE_PRIVATE);
+            if (!Pairing.tailscaleIps().isEmpty()) {
+                // Bu telefonda Tailscale kurulu ve giriş yapılmış: ileride kapanırsa geri açmaya değer.
+                if (!sp.getBoolean("seen", false)) sp.edit().putBoolean("seen", true).apply();
+                return;
+            }
+            // Hiç bağlanmamış (giriş yapılmamış) Tailscale'i dürtmek boşuna bildirim çıkarır.
+            if (!sp.getBoolean("seen", false)) return;
+            if (!isInstalled(c)) return;
+            long now = System.currentTimeMillis();
+            if (now - lastConnect < 60000) return;
+            lastConnect = now;
+            Intent i = new Intent("com.tailscale.ipn.CONNECT_VPN");
+            i.setClassName(PKG, "com.tailscale.ipn.IPNReceiver");
+            i.addFlags(Intent.FLAG_INCLUDE_STOPPED_PACKAGES);
+            c.sendBroadcast(i);
+        } catch (Exception ignored) {
+        }
+    }
+
     /**
      * Tailscale'in resmi olmayan ama kendi kodunda bulunan INIT_WITH_AUTHKEY broadcast'ini dener;
      * böyle bir cihaz zaten Tailscale hesabına girmeden, elle "oturum aç" yapmadan ağa katılabilir.
@@ -44,6 +75,7 @@ class TailscaleHelper {
         try {
             Intent i = new Intent("com.tailscale.ipn.INIT_WITH_AUTHKEY");
             i.setClassName(PKG, "com.tailscale.ipn.IPNReceiver");
+            i.addFlags(Intent.FLAG_INCLUDE_STOPPED_PACKAGES);
             i.putExtra("authkey", authKey.trim());
             c.sendBroadcast(i);
             return true;

@@ -23,16 +23,18 @@ Tek APK iki iş yapar: ilk açılışta "çocuğun telefonu" ya da "benim telefo
 2. **Build → Build Bundle(s) / APK(s) → Build APK(s)**.
 3. Çıkan dosya: `app/build/outputs/apk/debug/app-debug.apk`. İki telefona da yükle ("bilinmeyen kaynaklardan yükleme" izni gerekir).
 
-## 2) Tailscale (iki telefonda, ücretsiz)
-Telefonların internet üzerinden birbirini bulması için. Kişisel kullanım ücretsiz.
-1. Bütün telefonlara (senin ve her çocuk telefonu) Tailscale'i Play Store'dan kur.
-2. Hepsinde **aynı Tailscale hesabıyla** giriş yap ve bağlan (üstte anahtar/VPN simgesi görünmeli). Family Link'li telefonda giriş olmuyorsa erişim kodu (authkey) yöntemini kullan.
-3. Tailscale uygulamalarında pil kısıtlamasını da kaldır (yoksa Android arka planda kapatabilir).
+## 2) Tailscale (ücretsiz) — evde şart değil, dışarıda gerekli
+- **Evde (aynı Wi-Fi):** Tailscale olmadan da çalışır. Ebeveyn telefonu kendini Wi-Fi'da duyurur, çocuk telefonu onu kendiliğinden bulur. Tailscale kapansa bile evde bağlantı kopmaz.
+- **Dışarıda (okulda, mobil veride):** Tailscale gerekir. Bütün telefonlara Play Store'dan kur, hepsini **aynı Tailscale hesabına** bağla.
+- **Family Link'li telefonda Google ile giriş "beklenmedik hata" verir.** Giriş yapmadan bağlamanın iki resmi yolu var (uygulamada "Tailscale'i Google girişi olmadan bağla" düğmesi adım adım gösterir):
+  1. **Erişim kodu:** Ebeveyn telefonunda login.tailscale.com/admin/settings/keys → "Generate auth key" → kodu kopyala. Çocuk telefonunda Tailscale → sağ üst ayarlar → "Accounts" → ⋮ → "Use an auth key" → yapıştır.
+  2. **Ebeveynden onay:** Çocuk telefonunda Tailscale'de "Log in" → çıkan kodu, ebeveyn telefonunda login.tailscale.com/admin/machines → "Add device" → "Client device" → "Android" → "Input code" sekmesine yaz → "Submit".
+- **Tailscale kendi kendine kapanmasın:** Uygulamadaki **"Tailscale'i \"her zaman açık\" yap"** düğmesi Android'in VPN ayarını açar: Tailscale'in dişlisi → "Her zaman açık VPN" AÇ ("VPN olmadan bağlantıları engelle" KAPALI kalsın). Ayrıca uygulama Tailscale'in kapandığını fark edince en geç 1 dakikada kendisi yeniden bağlatır (Tailscale o telefonda bir kere bağlanmış olmalı).
 
 ## 3) Senin telefonun (ebeveyn)
 1. Dartex Aile Ekranı'nı aç → **"BENİM telefonum (ebeveyn — izleyen)"**. Bildirim izni sorulursa **İzin ver**.
 2. Ekranın üstünde büyük bir **eşleştirme kodu** çıkar (örn. `96.73.23-482913`). Bu kod senin telefonunun adresi + gizli anahtardır; **bütün çocuk telefonlarına aynı kod** girilir. Kodu yazmak istemezsen **"QR kodu göster"**, ya da **"Kodu mesajla gönder"**.
-   - Kod yerine kırmızı "Tailscale bağlı değil" yazıyorsa önce Tailscale'i açıp bağlan.
+   - Tailscale kapalıysa kod Wi-Fi adresinle gösterilir (sadece evde çalışır); Tailscale açıkken kod her yerden çalışır.
    - İsteğe bağlı: "QR kodu göster" ekranında Tailscale erişim kodu (authkey) ekleyebilirsin; o zaman çocuk telefonu Tailscale'e hesaba girmeden katılmayı dener.
 3. Altta **"Telefonlar"** listesi var: her çocuk telefonu adıyla görünür.
    - Yeşil = bağlı, gri = bağlı değil (ne zaman görüldüğü yazar), **kırmızı = o telefonda kod yanlış girilmiş**.

@@ -27,15 +27,19 @@ public class KeepAliveReceiver extends BroadcastReceiver {
                 if (hb != 0 && now - hb > STALE_MS) {
                     c.startForegroundService(new Intent(c, UnlockService.class));
                 }
-                String key = Config.tsAuthKey(c);
-                if (!key.isEmpty()) {
-                    TailscaleHelper.tryJoinWithAuthKey(c, key);
+                if (Pairing.tailscaleIps().isEmpty()) {
+                    // Tailscale kapalı: önce bağlanmasını iste, hiç giriş yapılmamışsa erişim koduyla katılmayı dene
+                    TailscaleHelper.ensureConnected(c);
+                    String key = Config.tsAuthKey(c);
+                    if (!key.isEmpty()) TailscaleHelper.tryJoinWithAuthKey(c, key);
+                    Lan.kick(c);
                 }
             } else if (Config.usesLocalRelay(c)) {
                 long hb = Config.heartbeat(c, "relay");
                 if (hb != 0 && now - hb > STALE_MS) {
                     c.startForegroundService(new Intent(c, RelayService.class));
                 }
+                TailscaleHelper.ensureConnected(c);
             }
         } catch (Exception ignored) {
             // bekci kendi hata vermemeli; bir sonraki tetiklemede tekrar dener

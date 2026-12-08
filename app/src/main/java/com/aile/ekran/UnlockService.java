@@ -77,11 +77,16 @@ public class UnlockService extends Service {
     }
 
     private void pingLoop() {
+        int n = 0;
         while (pinging) {
+            // Tailscale kapandıysa geri aç (dakikada en fazla bir kez dener).
+            TailscaleHelper.ensureConnected(this);
+            // Birkaç dakikada bir ev Wi-Fi'ında ebeveyni ara: Tailscale kapansa bile evde bağlı kalsın.
+            if (n++ % 20 == 0) Lan.kick(this);
             try {
                 Net.get(this, "/ping", 8000);
             } catch (Exception ignored) {
-                // sunucuya şu an ulaşılamıyor olabilir (Tailscale geçici kopuk vb.); sorun değil, devam et
+                // ulaşılamadı: Net kendisi diğer yolu (Wi-Fi / Tailscale) denedi; bir sonraki turda tekrar
             }
             try {
                 Thread.sleep(PING_INTERVAL_MS);

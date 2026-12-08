@@ -116,6 +116,22 @@ public class RelayService extends Service {
         }
     };
 
+    // Tailscale nöbetçisi: telefon Tailscale'i kapattıysa (pil tasarrufu vb.) 20 sn içinde fark edip
+    // yeniden bağlanmasını ister. Ayrıca ağ değiştiyse (Wi-Fi açıldı) Wi-Fi duyurusunu tazeler.
+    private final Runnable tsWatch = new Runnable() {
+        @Override
+        public void run() {
+            new Thread(new Runnable() {
+                @Override
+                public void run() {
+                    TailscaleHelper.ensureConnected(RelayService.this);
+                }
+            }).start();
+            Lan.register(RelayService.this);
+            hbHandler.postDelayed(this, 20000);
+        }
+    };
+
     private File callsFile() {
         return new File(getFilesDir(), "calls.jsonl");
     }
@@ -171,6 +187,7 @@ public class RelayService extends Service {
             }
         });
         hbHandler.post(hbRunnable);
+        hbHandler.postDelayed(tsWatch, 3000);
         KeepAlive.schedule(this);
     }
 
@@ -520,6 +537,8 @@ public class RelayService extends Service {
     @Override
     public void onDestroy() {
         hbHandler.removeCallbacks(hbRunnable);
+        hbHandler.removeCallbacks(tsWatch);
+        Lan.unregister(this);
         running = false;
         try {
             if (server != null) server.close();

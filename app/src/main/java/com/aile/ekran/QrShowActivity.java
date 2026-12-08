@@ -68,7 +68,7 @@ public class QrShowActivity extends Activity {
         if (addr == null || addr.isEmpty() || key.isEmpty()) {
             LinearLayout warnCard = card();
             TextView status = new TextView(this);
-            status.setText("Bu telefonda Tailscale bağlı değil.\nTailscale'i açıp bağlan, sonra bu ekranı tekrar aç.");
+            status.setText("Bu telefon ne Wi-Fi'a ne Tailscale'e bağlı.\nBağlandıktan sonra bu ekranı tekrar aç.");
             status.setGravity(Gravity.CENTER);
             warnCard.addView(status);
             root.addView(warnCard);
@@ -205,8 +205,8 @@ public class QrShowActivity extends Activity {
     }
 
     private String firstLocalAddress() {
-        java.util.List<String> ips = Pairing.tailscaleIps();
-        return ips.isEmpty() ? null : "http://" + ips.get(0) + ":" + RelayService.PORT;
+        String ip = Pairing.codeIp();
+        return ip.isEmpty() ? null : "http://" + ip + ":" + RelayService.PORT;
     }
 
     private Bitmap makeQr(String text, int size) {

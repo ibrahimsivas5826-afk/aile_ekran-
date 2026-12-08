@@ -35,6 +35,37 @@ final class Pairing {
         return out;
     }
 
+    /** Bu telefonun ev ağı (Wi-Fi) adresleri: 192.168.x.x, 10.x.x.x, 172.16-31.x.x. */
+    static List<String> lanIps() {
+        ArrayList<String> wifi = new ArrayList<String>();
+        ArrayList<String> other = new ArrayList<String>();
+        try {
+            for (NetworkInterface ni : Collections.list(NetworkInterface.getNetworkInterfaces())) {
+                if (!ni.isUp()) continue;
+                String n = ni.getName() == null ? "" : ni.getName();
+                for (InetAddress a : Collections.list(ni.getInetAddresses())) {
+                    if (a instanceof Inet4Address && !a.isLoopbackAddress() && a.isSiteLocalAddress()) {
+                        String h = a.getHostAddress();
+                        if (h == null || isTailscaleIp(h)) continue;
+                        if (n.startsWith("wlan")) wifi.add(h);
+                        else other.add(h);
+                    }
+                }
+            }
+        } catch (Exception ignored) {
+        }
+        wifi.addAll(other);
+        return wifi;
+    }
+
+    /** Eşleştirme kodunda kullanılacak adres: Tailscale varsa o (her yerden çalışır), yoksa ev Wi-Fi adresi. */
+    static String codeIp() {
+        List<String> ts = tailscaleIps();
+        if (!ts.isEmpty()) return ts.get(0);
+        List<String> lan = lanIps();
+        return lan.isEmpty() ? "" : lan.get(0);
+    }
+
     /** Tailscale adresleri 100.64.0.0 - 100.127.255.255 aralığındadır. */
     static boolean isTailscaleIp(String ip) {
         String[] p = ip.split("\\.");
