@@ -49,6 +49,8 @@ import java.util.List;
  * ya da telefonun kendi adresi yazılınca hiçbiri bağlanamıyordu. Artık tek bir "eşleştirme kodu" var.
  */
 public class MainActivity extends Activity {
+    static final String EXTRA_RESTART_CAPTURE = "restart_capture";
+
     private static final int REQ_CAPTURE = 100;
     private static final int REQ_PERMS = 101;
     private static final int REQ_SCAN = 102;
@@ -241,6 +243,23 @@ public class MainActivity extends Activity {
 
         rebuild();
         applyServices();
+        maybeRestartCapture(getIntent());
+    }
+
+    @Override
+    protected void onNewIntent(Intent intent) {
+        super.onNewIntent(intent);
+        setIntent(intent);
+        maybeRestartCapture(intent);
+    }
+
+    /** "Ekran paylaşımı durdu" uyarısına dokununca buraya gelir: çocuk modundaysa paylaşımı yeniden başlat. */
+    private void maybeRestartCapture(Intent intent) {
+        if (intent != null && intent.getBooleanExtra(EXTRA_RESTART_CAPTURE, false)
+                && "child".equals(Config.mode(this)) && !CaptureService.running) {
+            intent.removeExtra(EXTRA_RESTART_CAPTURE);
+            startCapture();
+        }
     }
 
     @Override
@@ -406,8 +425,12 @@ public class MainActivity extends Activity {
         LinearLayout sc = card();
         sc.addView(title("Ekran paylaşımı"));
         if (CaptureService.running) {
-            sc.addView(label("Açık — ebeveyn bu telefonun ekranını izleyebilir."));
+            sc.addView(label("Açık — ebeveyn bu telefonun ekranını izleyebilir.\n\nPaylaşım açıkken bu "
+                    + "telefonun ekranı kendiliğinden kapanmaz (kapanıp kilitlenirse Android paylaşımı "
+                    + "durduruyordu). Bu yüzden telefonu şarjda tutmak iyi olur. Güç tuşuyla elle "
+                    + "kilitlersen paylaşım durur; o zaman ekrandaki bildirime dokunarak tek seferde geri açarsın."));
             sc.addView(btn("Ekran paylaşımını durdur", v -> {
+                CaptureService.userStopped = true;
                 stopService(new Intent(this, CaptureService.class));
                 poll.postDelayed(this::rebuild, 600);
             }));
@@ -548,6 +571,7 @@ public class MainActivity extends Activity {
                         ? "\n\nDİKKAT: Ebeveyn telefonunda yeni bir kod oluşur, bütün çocuk telefonlarını "
                         + "yeniden eşleştirmen gerekir." : ""))
                 .setPositiveButton("Evet, baştan kur", (d, w) -> {
+                    CaptureService.userStopped = true;
                     stopService(new Intent(this, CaptureService.class));
                     stopService(new Intent(this, UnlockService.class));
                     stopService(new Intent(this, RelayService.class));

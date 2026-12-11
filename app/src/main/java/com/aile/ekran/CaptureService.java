@@ -36,6 +36,8 @@ public class CaptureService extends Service {
     static final String EXTRA_CODE = "code";
     static final String EXTRA_DATA = "data";
     static volatile boolean running = false;
+    /** Kullanıcı "durdur"a bastı mı? Hayırsa (Android kilitte otomatik kapattıysa) yeniden başlat uyarısı çıkar. */
+    static volatile boolean userStopped = false;
 
     private static final int MIN_SIDE = 432;     // yayın çözünürlüğünün kısa kenarı
     private static final int JPEG_QUALITY = 55;
@@ -44,6 +46,7 @@ public class CaptureService extends Service {
     private MediaProjection projection;
     private VirtualDisplay display;
     private ImageReader reader;
+    private android.os.PowerManager.WakeLock wakeLock;
     private HandlerThread thread;
     private Handler handler;
     private final Object lock = new Object();
@@ -92,6 +95,8 @@ public class CaptureService extends Service {
 
             alive = true;
             running = true;
+            userStopped = false;
+            acquireScreenLock();
             setupDisplay();
             new Thread(this::pollLoop, "poll").start();
         } catch (Exception e) {
@@ -223,6 +228,7 @@ public class CaptureService extends Service {
     public void onDestroy() {
         alive = false;
         running = false;
+        releaseScreenLock();
         try {
             if (display != null) display.release();
         } catch (Exception ignored) {
@@ -243,10 +249,68 @@ public class CaptureService extends Service {
             if ("child".equals(Config.mode(this))) {
                 NotificationManager nm = (NotificationManager) getSystemService(NOTIFICATION_SERVICE);
                 nm.notify(1, Util.notif(this, "Dartex Aile Ekranı çalışıyor"));
+                // Kullanıcı durdurmadıysa (Android telefon kilitlenince ekran paylaşımını kendisi kapatır),
+                // tek dokunuşla yeniden başlatması için yüksek öncelikli bir uyarı göster.
+                if (!userStopped) {
+                    postRestartPrompt(nm);
+                }
             }
         } catch (Exception ignored) {
         }
         super.onDestroy();
+    }
+
+    /**
+     * Ekran paylaşımı açıkken ekranı AÇIK tutar. Böylece ekran zaman aşımıyla kapanıp kilitlenmez;
+     * Android 15+ ekran paylaşımını kilitte kapattığı için asıl "bir süre sonra kapanıyor" sorunu buydu.
+     * Ekran görünür kalır (gizli bir şey yok), bedeli pildir — çocuğun telefonu şarjda tutulmalı.
+     */
+    private void acquireScreenLock() {
+        try {
+            android.os.PowerManager pm = (android.os.PowerManager) getSystemService(POWER_SERVICE);
+            if (pm == null) return;
+            wakeLock = pm.newWakeLock(
+                    android.os.PowerManager.SCREEN_DIM_WAKE_LOCK
+                            | android.os.PowerManager.ACQUIRE_CAUSES_WAKEUP
+                            | android.os.PowerManager.ON_AFTER_RELEASE,
+                    "dartex:ekran");
+            wakeLock.setReferenceCounted(false);
+            wakeLock.acquire();
+        } catch (Exception ignored) {
+        }
+    }
+
+    private void releaseScreenLock() {
+        try {
+            if (wakeLock != null && wakeLock.isHeld()) wakeLock.release();
+        } catch (Exception ignored) {
+        }
+        wakeLock = null;
+    }
+
+    /** Ekran paylaşımı beklenmedik şekilde kapandığında, tek dokunuşla yeniden başlatan uyarı. */
+    private void postRestartPrompt(NotificationManager nm) {
+        try {
+            String ch = "aile_uyari";
+            if (nm.getNotificationChannel(ch) == null) {
+                nm.createNotificationChannel(new android.app.NotificationChannel(
+                        ch, "Ekran paylaşımı uyarısı", NotificationManager.IMPORTANCE_HIGH));
+            }
+            Intent i = new Intent(this, MainActivity.class);
+            i.putExtra(MainActivity.EXTRA_RESTART_CAPTURE, true);
+            i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_SINGLE_TOP);
+            android.app.PendingIntent pi = android.app.PendingIntent.getActivity(this, 7, i,
+                    android.app.PendingIntent.FLAG_IMMUTABLE | android.app.PendingIntent.FLAG_UPDATE_CURRENT);
+            Notification n = new Notification.Builder(this, ch)
+                    .setSmallIcon(R.drawable.ic_app)
+                    .setContentTitle("Ekran paylaşımı durdu")
+                    .setContentText("Telefon kilitlenince kapandı. Yeniden başlatmak için dokun.")
+                    .setContentIntent(pi)
+                    .setAutoCancel(true)
+                    .build();
+            nm.notify(2, n);
+        } catch (Exception ignored) {
+        }
     }
 
     @Override
