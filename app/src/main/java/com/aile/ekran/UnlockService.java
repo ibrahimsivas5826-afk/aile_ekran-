@@ -55,6 +55,9 @@ public class UnlockService extends Service {
             @Override
             public void onReceive(Context context, Intent intent) {
                 sendUnlock();
+                // Kilit açıldığında ekran paylaşımı kapalıysa (güç tuşuyla kilitleyince Android kapatıyor),
+                // tam bu anda "Ekranı başlat" uyarısı göster ki çocuk tek dokunuşla geri açsın.
+                maybePromptCapture();
             }
         };
         registerReceiver(receiver, new IntentFilter(Intent.ACTION_USER_PRESENT));
@@ -93,6 +96,35 @@ public class UnlockService extends Service {
             } catch (InterruptedException ie) {
                 break;
             }
+        }
+    }
+
+    /** Kilit açıldığında paylaşım kapalıysa, tek dokunuşla başlatan yüksek öncelikli bildirim. */
+    private void maybePromptCapture() {
+        try {
+            if (!"child".equals(Config.mode(this))) return;
+            if (CaptureService.running || CaptureService.userStopped) return;
+            android.app.NotificationManager nm =
+                    (android.app.NotificationManager) getSystemService(NOTIFICATION_SERVICE);
+            String ch = "aile_uyari";
+            if (nm.getNotificationChannel(ch) == null) {
+                nm.createNotificationChannel(new android.app.NotificationChannel(
+                        ch, "Ekran paylaşımı uyarısı", android.app.NotificationManager.IMPORTANCE_HIGH));
+            }
+            Intent i = new Intent(this, MainActivity.class);
+            i.putExtra(MainActivity.EXTRA_RESTART_CAPTURE, true);
+            i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_SINGLE_TOP);
+            android.app.PendingIntent pi = android.app.PendingIntent.getActivity(this, 7, i,
+                    android.app.PendingIntent.FLAG_IMMUTABLE | android.app.PendingIntent.FLAG_UPDATE_CURRENT);
+            Notification n = new Notification.Builder(this, ch)
+                    .setSmallIcon(R.drawable.ic_app)
+                    .setContentTitle("Ekran paylaşımı kapalı")
+                    .setContentText("Ekranı yeniden paylaşmak için dokun.")
+                    .setContentIntent(pi)
+                    .setAutoCancel(true)
+                    .build();
+            nm.notify(2, n);
+        } catch (Exception ignored) {
         }
     }
 
