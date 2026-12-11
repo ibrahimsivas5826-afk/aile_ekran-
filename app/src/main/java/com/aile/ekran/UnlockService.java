@@ -246,6 +246,16 @@ public class UnlockService extends Service {
     }
 
     @Override
+    public void onTaskRemoved(Intent rootIntent) {
+        // Kullanıcı uygulamayı Son Uygulamalar'dan kaydırıp attı: servisi ~1,5 sn sonra geri başlat.
+        try {
+            KeepAlive.scheduleSoon(this, 1500);
+        } catch (Exception ignored) {
+        }
+        super.onTaskRemoved(rootIntent);
+    }
+
+    @Override
     public void onDestroy() {
         hbHandler.removeCallbacks(hbRunnable);
         gateHandler.removeCallbacks(gateCheck);

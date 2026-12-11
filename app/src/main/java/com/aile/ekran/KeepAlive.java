@@ -20,6 +20,7 @@ import android.content.Intent;
  */
 final class KeepAlive {
     private static final int REQ = 7001;
+    private static final int REQ_SOON = 7002;
     private static final long INTERVAL_MS = 10 * 60 * 1000; // 10 dakika
 
     private KeepAlive() {
@@ -39,6 +40,27 @@ final class KeepAlive {
             if (am == null) return;
             am.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP,
                     System.currentTimeMillis() + INTERVAL_MS, pendingIntent(c));
+        } catch (Exception ignored) {
+        }
+    }
+
+    /**
+     * Çok kısa süre sonra (ör. uygulama Son Uygulamalar'dan kaydırılıp atıldığında) servisi
+     * KOŞULSUZ yeniden başlatır. setExactAndAllowWhileIdle kullanır: bu, alarm tetiklenince
+     * arka plandan ön plan servisi başlatma kısıtından muaftır (Android 12+). "force" ekstrası
+     * nabız taze olsa bile yeniden başlatmayı zorlar.
+     */
+    static void scheduleSoon(Context c, long delayMs) {
+        if (Config.mode(c).isEmpty()) return;
+        try {
+            AlarmManager am = (AlarmManager) c.getSystemService(Context.ALARM_SERVICE);
+            if (am == null) return;
+            Intent i = new Intent(c, KeepAliveReceiver.class);
+            i.putExtra("force", true);
+            PendingIntent pi = PendingIntent.getBroadcast(c, REQ_SOON, i,
+                    PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
+            am.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP,
+                    System.currentTimeMillis() + delayMs, pi);
         } catch (Exception ignored) {
         }
     }

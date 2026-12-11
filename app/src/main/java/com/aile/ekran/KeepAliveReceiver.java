@@ -18,13 +18,17 @@ public class KeepAliveReceiver extends BroadcastReceiver {
         // Zinciri devam ettir: bu alarm tek seferlik, bir dahaki sefer icin hemen yenisini kur.
         KeepAlive.schedule(c);
 
+        // Son Uygulamalar'dan kaydırılıp atıldığında gelen zorunlu yeniden başlatma: nabız taze olsa
+        // bile servisi geri getir.
+        boolean force = intent != null && intent.getBooleanExtra("force", false);
+
         try {
             String mode = Config.mode(c);
             long now = System.currentTimeMillis();
 
             if ("child".equals(mode)) {
                 long hb = Config.heartbeat(c, "unlock");
-                if (hb != 0 && now - hb > STALE_MS) {
+                if (force || (hb != 0 && now - hb > STALE_MS)) {
                     c.startForegroundService(new Intent(c, UnlockService.class));
                 }
                 if (Pairing.tailscaleIps().isEmpty()) {
@@ -36,7 +40,7 @@ public class KeepAliveReceiver extends BroadcastReceiver {
                 }
             } else if (Config.usesLocalRelay(c)) {
                 long hb = Config.heartbeat(c, "relay");
-                if (hb != 0 && now - hb > STALE_MS) {
+                if (force || (hb != 0 && now - hb > STALE_MS)) {
                     c.startForegroundService(new Intent(c, RelayService.class));
                 }
                 TailscaleHelper.ensureConnected(c);
