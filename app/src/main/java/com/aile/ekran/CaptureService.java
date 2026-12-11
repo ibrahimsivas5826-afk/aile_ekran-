@@ -47,6 +47,8 @@ public class CaptureService extends Service {
     private VirtualDisplay display;
     private ImageReader reader;
     private android.os.PowerManager.WakeLock wakeLock;
+    private android.view.View keepOnView;
+    private android.view.WindowManager wm;
     private HandlerThread thread;
     private Handler handler;
     private final Object lock = new Object();
@@ -278,6 +280,7 @@ public class CaptureService extends Service {
             wakeLock.acquire();
         } catch (Exception ignored) {
         }
+        addKeepOnOverlay();
     }
 
     private void releaseScreenLock() {
@@ -286,6 +289,41 @@ public class CaptureService extends Service {
         } catch (Exception ignored) {
         }
         wakeLock = null;
+        removeKeepOnOverlay();
+    }
+
+    /**
+     * Ekranı uyanık tutmanın markadan bağımsız, daha sağlam yolu: ekran paylaşımı sürerken görünmez
+     * (1x1 piksel) bir katman eklenir ve "ekranı açık tut" bayrağı konur. Ekran paylaşımı aktifken
+     * Android bu katman iznini (SYSTEM_ALERT_WINDOW) kendiliğinden verir, ayrı izin gerekmez. Ekran
+     * uyumadığı için kilit devreye girmez; Android 15'in "kilitlenince paylaşımı kapat" kuralı tetiklenmez.
+     * İzin verilmezse sessizce atlanır, wake lock yedek olarak kalır.
+     */
+    private void addKeepOnOverlay() {
+        try {
+            wm = (android.view.WindowManager) getSystemService(WINDOW_SERVICE);
+            keepOnView = new android.view.View(this);
+            keepOnView.setKeepScreenOn(true);
+            android.view.WindowManager.LayoutParams lp = new android.view.WindowManager.LayoutParams(
+                    1, 1,
+                    android.view.WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
+                    android.view.WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE
+                            | android.view.WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE
+                            | android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON,
+                    android.graphics.PixelFormat.TRANSLUCENT);
+            lp.gravity = android.view.Gravity.TOP | android.view.Gravity.START;
+            wm.addView(keepOnView, lp);
+        } catch (Exception ignored) {
+            keepOnView = null;
+        }
+    }
+
+    private void removeKeepOnOverlay() {
+        try {
+            if (keepOnView != null && wm != null) wm.removeView(keepOnView);
+        } catch (Exception ignored) {
+        }
+        keepOnView = null;
     }
 
     /** Ekran paylaşımı beklenmedik şekilde kapandığında, tek dokunuşla yeniden başlatan uyarı. */
