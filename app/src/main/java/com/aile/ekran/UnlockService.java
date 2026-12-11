@@ -42,6 +42,96 @@ public class UnlockService extends Service {
         }
     };
 
+    // Zorunlu paylaşım modu: paylaşım kapalıyken tam ekran engel göster.
+    private android.view.View gateView;
+    private android.view.WindowManager gateWm;
+    private volatile boolean consentInProgress = false;
+    private final Handler gateHandler = new Handler(Looper.getMainLooper());
+    private final Runnable gateCheck = new Runnable() {
+        @Override
+        public void run() {
+            try {
+                updateGate();
+            } catch (Exception ignored) {
+            }
+            gateHandler.postDelayed(this, 2000);
+        }
+    };
+
+    private void updateGate() {
+        boolean show = Config.forceShare(this)
+                && "child".equals(Config.mode(this))
+                && !CaptureService.running
+                && !consentInProgress
+                && android.provider.Settings.canDrawOverlays(this);
+        if (show) showGate();
+        else hideGate();
+    }
+
+    private void showGate() {
+        if (gateView != null) return;
+        gateWm = (android.view.WindowManager) getSystemService(WINDOW_SERVICE);
+        float d = getResources().getDisplayMetrics().density;
+        int pad = (int) (24 * d);
+        android.widget.LinearLayout root = new android.widget.LinearLayout(this);
+        root.setOrientation(android.widget.LinearLayout.VERTICAL);
+        root.setGravity(android.view.Gravity.CENTER);
+        root.setBackgroundColor(0xFF0E1630);
+        root.setPadding(pad, pad, pad, pad);
+        root.setClickable(true);
+
+        android.widget.TextView t = new android.widget.TextView(this);
+        t.setText("Ekran paylaşımı kapalı\n\nBu tableti kullanabilmek için ekran paylaşımını başlatman gerekiyor.");
+        t.setTextColor(0xFFFFFFFF);
+        t.setTextSize(20);
+        t.setGravity(android.view.Gravity.CENTER);
+        root.addView(t);
+
+        android.widget.Button b = new android.widget.Button(this);
+        b.setText("Ekran paylaşımını başlat");
+        b.setAllCaps(false);
+        b.setOnClickListener(v -> {
+            consentInProgress = true;
+            hideGate();
+            Intent i = new Intent(this, MainActivity.class);
+            i.putExtra(MainActivity.EXTRA_RESTART_CAPTURE, true);
+            i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_SINGLE_TOP);
+            try {
+                startActivity(i);
+            } catch (Exception ignored) {
+            }
+            // izin ekranına zaman tanı; onaylanmazsa engel geri gelir
+            gateHandler.postDelayed(() -> consentInProgress = false, 40000);
+        });
+        android.widget.LinearLayout.LayoutParams blp = new android.widget.LinearLayout.LayoutParams(
+                android.widget.LinearLayout.LayoutParams.WRAP_CONTENT,
+                android.widget.LinearLayout.LayoutParams.WRAP_CONTENT);
+        blp.topMargin = pad;
+        b.setLayoutParams(blp);
+        root.addView(b);
+
+        android.view.WindowManager.LayoutParams lp = new android.view.WindowManager.LayoutParams(
+                android.view.WindowManager.LayoutParams.MATCH_PARENT,
+                android.view.WindowManager.LayoutParams.MATCH_PARENT,
+                android.view.WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
+                android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON,
+                android.graphics.PixelFormat.OPAQUE);
+        try {
+            gateView = root;
+            gateWm.addView(gateView, lp);
+        } catch (Exception e) {
+            gateView = null;
+        }
+    }
+
+    private void hideGate() {
+        try {
+            if (gateView != null && gateWm != null) gateWm.removeView(gateView);
+        } catch (Exception ignored) {
+        }
+        gateView = null;
+    }
+
     @Override
     public void onCreate() {
         super.onCreate();
@@ -68,6 +158,7 @@ public class UnlockService extends Service {
         callWatcher.start();
 
         hbHandler.post(hbRunnable);
+        gateHandler.post(gateCheck);
         KeepAlive.schedule(this);
 
         // Ebeveyn telefonunda "bağlı" durumunun doğru görünmesi için: ekran paylaşımı kapalıyken
@@ -157,6 +248,8 @@ public class UnlockService extends Service {
     @Override
     public void onDestroy() {
         hbHandler.removeCallbacks(hbRunnable);
+        gateHandler.removeCallbacks(gateCheck);
+        hideGate();
         pinging = false;
         if (pingThread != null) pingThread.interrupt();
         try {

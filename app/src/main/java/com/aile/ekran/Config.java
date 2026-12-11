@@ -80,6 +80,15 @@ class Config {
         p(c).edit().putString("device_name", name == null ? "" : name.trim()).apply();
     }
 
+    /** Zorunlu paylaşım modu: ekran paylaşımı kapalıyken tabletin kullanımını tam ekran engelle. */
+    static boolean forceShare(Context c) {
+        return p(c).getBoolean("force_share", false);
+    }
+
+    static void setForceShare(Context c, boolean on) {
+        p(c).edit().putBoolean("force_share", on).apply();
+    }
+
     /** Servisin hala canli oldugunu gosteren son "nabiz" zamani (bekci icin). */
     static long heartbeat(Context c, String name) {
         return p(c).getLong("hb_" + name, 0);

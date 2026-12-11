@@ -452,6 +452,43 @@ public class MainActivity extends Activity {
         }));
         root.addView(info);
 
+        LinearLayout force = card();
+        force.addView(title("Zorunlu paylaşım modu"));
+        force.addView(label("Açıkken: ekran paylaşımı kapanırsa (kilit, yeniden başlatma vb.) tablet açılınca "
+                + "tam ekran bir engel çıkar ve çocuk ekran paylaşımını başlatmadan tableti kullanamaz. "
+                + "Çocuk mecbur kalıp paylaşımı açar.\n\nNot: Bunun için \"Diğer uygulamaların üzerinde göster\" "
+                + "izni gerekir. Teknik bilen büyük bir çocuk ayarlardan kapatabilir; %100 engel değildir."));
+        boolean canOverlay = android.provider.Settings.canDrawOverlays(this);
+        boolean forceOn = Config.forceShare(this);
+        if (!canOverlay) {
+            force.addView(warn("Önce \"Diğer uygulamaların üzerinde göster\" iznini ver, yoksa bu mod çalışmaz."));
+            force.addView(btn("Bu izni ver", v -> {
+                try {
+                    startActivity(new Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
+                            Uri.parse("package:" + getPackageName())));
+                } catch (Exception e) {
+                    Toast.makeText(this, "Ayar açılamadı: " + e.getMessage(), Toast.LENGTH_LONG).show();
+                }
+            }));
+        }
+        force.addView(btnPrimary(forceOn ? "Zorunlu modu KAPAT" : "Zorunlu modu AÇ", v -> {
+            boolean now = !Config.forceShare(this);
+            if (now && !android.provider.Settings.canDrawOverlays(this)) {
+                Toast.makeText(this, "Önce yukarıdaki izni ver.", Toast.LENGTH_LONG).show();
+                try {
+                    startActivity(new Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
+                            Uri.parse("package:" + getPackageName())));
+                } catch (Exception ignored) {
+                }
+                return;
+            }
+            Config.setForceShare(this, now);
+            Toast.makeText(this, now ? "Zorunlu mod açıldı" : "Zorunlu mod kapatıldı", Toast.LENGTH_SHORT).show();
+            rebuild();
+        }));
+        force.addView(label(forceOn ? "Durum: AÇIK" : "Durum: kapalı"));
+        root.addView(force);
+
         buildStabilityCard();
     }
 
