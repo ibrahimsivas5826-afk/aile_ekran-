@@ -126,6 +126,7 @@ public class CaptureService extends Service {
             curW = sz[0];
             curH = sz[1];
             dpi = sz[2];
+            lastBmp = null; // eski boyuttaki kare bir daha gonderilmesin
             ImageReader old = reader;
             reader = ImageReader.newInstance(curW, curH, PixelFormat.RGBA_8888, 2);
             reader.setOnImageAvailableListener(new ImageReader.OnImageAvailableListener() {
@@ -138,6 +139,12 @@ public class CaptureService extends Service {
                 display = projection.createVirtualDisplay("aile", curW, curH, dpi,
                         DisplayManager.VIRTUAL_DISPLAY_FLAG_AUTO_MIRROR, reader.getSurface(), null, handler);
             } else {
+                // Sira onemli: once eski yuzeyi birak, sonra boyutu degistir, en son yeni yuzeyi bagla.
+                // Aksi halde bazi telefonlarda goruntu eski boyutta, kosede kucuk bir serit olarak cizilir.
+                try {
+                    display.setSurface(null);
+                } catch (Exception ignored) {
+                }
                 display.resize(curW, curH, dpi);
                 display.setSurface(reader.getSurface());
             }
@@ -150,6 +157,8 @@ public class CaptureService extends Service {
         try {
             img = r.acquireLatestImage();
             if (img == null) return;
+            // Boyut degisiminden kalan, su anki yayin boyutuna uymayan kareyi at (bozuk serit/siyah ekran olmasin).
+            if (img.getWidth() != curW || img.getHeight() != curH) return;
             long now = SystemClock.elapsedRealtime();
             long gap = watching ? FRAME_GAP_MS : 1000;
             if (now - lastGrab < gap) return;
@@ -224,6 +233,24 @@ public class CaptureService extends Service {
                 break;
             }
         }
+    }
+
+    @Override
+    public void onConfigurationChanged(android.content.res.Configuration newConfig) {
+        super.onConfigurationChanged(newConfig);
+        // Ekran dondu / katlandi / boyut degisti: olculer oturunca (kisa bir bekleme) yayin boyutunu yenile.
+        if (handler == null) return;
+        handler.postDelayed(new Runnable() {
+            @Override
+            public void run() {
+                try {
+                    if (!alive) return;
+                    int[] sz = targetSize();
+                    if (sz[0] != curW || sz[1] != curH) setupDisplay();
+                } catch (Exception ignored) {
+                }
+            }
+        }, 400);
     }
 
     @Override
