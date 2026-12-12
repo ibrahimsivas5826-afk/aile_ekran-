@@ -49,8 +49,20 @@ final class UpdateChecker {
             @Override
             public void run() {
                 try {
-                    final JSONObject json = fetch(MANIFEST_URL);
-                    if (json == null) return;
+                    JSONObject j = null;
+                    try {
+                        j = fetch(MANIFEST_URL);
+                    } catch (Exception ignored) {
+                    }
+                    // dartextools.com'da dosya henuz yoksa: GitHub'daki son surumden bak.
+                    if (j == null) {
+                        try {
+                            j = fetchGithub();
+                        } catch (Exception ignored) {
+                        }
+                    }
+                    if (j == null) return;
+                    final JSONObject json = j;
 
                     final int remoteCode = json.optInt("versionCode", -1);
                     final boolean aktif = json.optBoolean("aktif", true);
@@ -84,6 +96,49 @@ final class UpdateChecker {
                 }
             }
         }).start();
+    }
+
+    private static final String GITHUB_API =
+            "https://api.github.com/repos/ibrahimsivas5826-afk/aile_ekran-/releases/tags/son-surum";
+
+    /** GitHub'daki "son-surum" yayininin aciklamasindan "versionCode: N" okur; indirme linkini asset'ten alir. */
+    private static JSONObject fetchGithub() throws Exception {
+        HttpURLConnection c = null;
+        try {
+            c = (HttpURLConnection) new URL(GITHUB_API).openConnection();
+            c.setConnectTimeout(6000);
+            c.setReadTimeout(6000);
+            c.setRequestProperty("Accept", "application/vnd.github+json");
+            c.setRequestProperty("User-Agent", "DartexAileEkrani");
+            if (c.getResponseCode() != 200) return null;
+            StringBuilder sb = new StringBuilder();
+            BufferedReader br = new BufferedReader(new InputStreamReader(c.getInputStream(), "UTF-8"));
+            String line;
+            while ((line = br.readLine()) != null) sb.append(line).append('\n');
+            br.close();
+            JSONObject rel = new JSONObject(sb.toString());
+            String body = rel.optString("body", "");
+            java.util.regex.Matcher m = java.util.regex.Pattern
+                    .compile("versionCode:\\s*(\\d+)").matcher(body);
+            if (!m.find()) return null;
+            JSONObject out = new JSONObject();
+            out.put("versionCode", Integer.parseInt(m.group(1)));
+            java.util.regex.Matcher n = java.util.regex.Pattern
+                    .compile("versionName:\\s*([0-9A-Za-z.\\-]+)").matcher(body);
+            if (n.find()) out.put("versionName", n.group(1));
+            org.json.JSONArray assets = rel.optJSONArray("assets");
+            if (assets != null) {
+                for (int i = 0; i < assets.length(); i++) {
+                    JSONObject a = assets.getJSONObject(i);
+                    if ("app-debug.apk".equals(a.optString("name"))) {
+                        out.put("apkUrl", a.optString("browser_download_url"));
+                    }
+                }
+            }
+            return out;
+        } finally {
+            if (c != null) c.disconnect();
+        }
     }
 
     private static JSONObject fetch(String urlStr) throws Exception {
