@@ -43,12 +43,13 @@ jobs:
       - name: Release olarak yayinla
         env:
           GH_TOKEN: ${{ github.token }}
+          SURUM: ${{ steps.surum.outputs.version }}
+          KOD: ${{ steps.surum.outputs.code }}
         run: |
+          NOTLAR=$(printf 'Surum %s\nversionName: %s\nversionCode: %s' "$SURUM" "$SURUM" "$KOD")
           gh release delete son-surum --yes --cleanup-tag || true
           gh release create son-surum \
             app/build/outputs/apk/debug/app-debug.apk \
-            "app/build/outputs/apk/debug/Dartex-Aile-Ekrani-v${{ steps.surum.outputs.version }}.apk" \
-            --title "Dartex Aile Ekrani v${{ steps.surum.outputs.version }}" \
-            --notes "Surum ${{ steps.surum.outputs.version }}
-versionName: ${{ steps.surum.outputs.version }}
-versionCode: ${{ steps.surum.outputs.code }}" --target "${{ github.sha }}"
+            "app/build/outputs/apk/debug/Dartex-Aile-Ekrani-v${SURUM}.apk" \
+            --title "Dartex Aile Ekrani v${SURUM}" \
+            --notes "$NOTLAR" --target "${{ github.sha }}"
