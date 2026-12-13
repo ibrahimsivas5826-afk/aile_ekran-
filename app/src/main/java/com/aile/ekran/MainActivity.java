@@ -429,11 +429,15 @@ public class MainActivity extends Activity {
                     + "telefonun ekranı kendiliğinden kapanmaz (kapanıp kilitlenirse Android paylaşımı "
                     + "durduruyordu). Bu yüzden telefonu şarjda tutmak iyi olur. Güç tuşuyla elle "
                     + "kilitlersen paylaşım durur; o zaman ekrandaki bildirime dokunarak tek seferde geri açarsın."));
-            sc.addView(btn("Ekran paylaşımını durdur", v -> {
-                CaptureService.userStopped = true;
-                stopService(new Intent(this, CaptureService.class));
-                poll.postDelayed(this::rebuild, 600);
-            }));
+            if (Config.parentPin(this).isEmpty()) {
+                sc.addView(label("Durdurma düğmesi kapalı. (Ebeveyn PIN'i belirlenince PIN ile durdurulabilir.)"));
+            } else {
+                sc.addView(btn("Ekran paylaşımını durdur (ebeveyn PIN'i ister)", v -> askPin(() -> {
+                    CaptureService.userStopped = true;
+                    stopService(new Intent(this, CaptureService.class));
+                    poll.postDelayed(this::rebuild, 600);
+                })));
+            }
         } else {
             sc.addView(warn("Kapalı — ebeveyn bu telefonun ekranını göremez."));
             sc.addView(btnPrimary("Ekran paylaşımını başlat", v -> startCapture()));
@@ -446,11 +450,40 @@ public class MainActivity extends Activity {
         info.addView(title("Eşleştirme"));
         info.addView(label("Bu telefonun adı: " + Config.deviceName(this)
                 + "\nEbeveyn telefonu: " + Pairing.ipOfServer(Config.server(this))));
-        info.addView(btn("Yeniden eşleştir (kodu / ismi değiştir)", v -> {
+        info.addView(btn("Yeniden eşleştir (kodu / ismi değiştir)", v -> guarded(() -> {
             childSetupOpen = true;
             rebuild();
-        }));
+        })));
         root.addView(info);
+
+        LinearLayout pinCard = card();
+        pinCard.addView(title("Ebeveyn PIN'i"));
+        if (Config.parentPin(this).isEmpty()) {
+            pinCard.addView(label("Ebeveyn bunu belirlesin (4-8 rakam). Belirlenince bu telefonda ekran paylaşımını "
+                    + "durdurmak, yeniden eşleştirmek, baştan kurmak ve zorunlu modu kapatmak için bu PIN istenir. "
+                    + "PIN'i çocuk bilmemeli."));
+            final EditText pinEt = input("PIN (4-8 rakam)");
+            pinEt.setInputType(InputType.TYPE_CLASS_NUMBER | InputType.TYPE_NUMBER_VARIATION_PASSWORD);
+            pinCard.addView(pinEt);
+            pinCard.addView(btnPrimary("PIN'i kaydet", v -> {
+                String p = pinEt.getText().toString().trim();
+                if (p.length() < 4 || p.length() > 8) {
+                    Toast.makeText(this, "PIN 4 ile 8 rakam arasında olmalı", Toast.LENGTH_LONG).show();
+                    return;
+                }
+                Config.setParentPin(this, p);
+                Toast.makeText(this, "PIN kaydedildi", Toast.LENGTH_SHORT).show();
+                rebuild();
+            }));
+        } else {
+            pinCard.addView(label("PIN belirlendi. Durdurma, yeniden eşleştirme, baştan kurma ve zorunlu modu "
+                    + "kapatma PIN ile korunuyor."));
+            pinCard.addView(btn("PIN'i değiştir", v -> askPin(() -> {
+                Config.setParentPin(this, "");
+                rebuild();
+            })));
+        }
+        root.addView(pinCard);
 
         LinearLayout force = card();
         force.addView(title("Zorunlu paylaşım modu"));
@@ -472,6 +505,14 @@ public class MainActivity extends Activity {
             }));
         }
         force.addView(btnPrimary(forceOn ? "Zorunlu modu KAPAT" : "Zorunlu modu AÇ", v -> {
+            if (Config.forceShare(this)) {
+                guarded(() -> {
+                    Config.setForceShare(this, false);
+                    Toast.makeText(this, "Zorunlu mod kapatıldı", Toast.LENGTH_SHORT).show();
+                    rebuild();
+                });
+                return;
+            }
             boolean now = !Config.forceShare(this);
             if (now && !android.provider.Settings.canDrawOverlays(this)) {
                 Toast.makeText(this, "Önce yukarıdaki izni ver.", Toast.LENGTH_LONG).show();
@@ -590,7 +631,7 @@ public class MainActivity extends Activity {
         f.setPadding(dp(4), dp(4), dp(4), dp(24));
         if (!Config.mode(this).isEmpty() || childSetupOpen) {
             TextView reset = label("Modu değiştir / baştan kur");
-            reset.setOnClickListener(v -> confirmReset());
+            reset.setOnClickListener(v -> guarded(this::confirmReset));
             f.addView(reset);
         }
         TextView crash = label("Son hatayı göster / kopyala");
@@ -598,6 +639,28 @@ public class MainActivity extends Activity {
         crash.setOnClickListener(v -> showLastCrash());
         f.addView(crash);
         root.addView(f);
+    }
+
+    /** Cocuk telefonunda PIN belirlendiyse, islemden once PIN sorar; yoksa dogrudan yapar. */
+    private void guarded(Runnable r) {
+        if ("child".equals(Config.mode(this)) && !Config.parentPin(this).isEmpty()) askPin(r);
+        else r.run();
+    }
+
+    private void askPin(final Runnable ok) {
+        final String pin = Config.parentPin(this);
+        final EditText e = new EditText(this);
+        e.setInputType(InputType.TYPE_CLASS_NUMBER | InputType.TYPE_NUMBER_VARIATION_PASSWORD);
+        new AlertDialog.Builder(this)
+                .setTitle("Ebeveyn PIN'i")
+                .setMessage("Bu işlem için ebeveyn PIN'i gerekir.")
+                .setView(e)
+                .setPositiveButton("Tamam", (d, w) -> {
+                    if (!pin.isEmpty() && pin.equals(e.getText().toString().trim())) ok.run();
+                    else Toast.makeText(this, "PIN yanlış", Toast.LENGTH_SHORT).show();
+                })
+                .setNegativeButton("Vazgeç", null)
+                .show();
     }
 
     private void confirmReset() {

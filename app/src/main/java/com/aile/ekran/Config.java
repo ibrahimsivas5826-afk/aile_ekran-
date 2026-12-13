@@ -81,6 +81,15 @@ class Config {
     }
 
     /** Zorunlu paylaşım modu: ekran paylaşımı kapalıyken tabletin kullanımını tam ekran engelle. */
+    /** Ebeveyn PIN'i (cocuk telefonunda durdurma / yeniden eslestirme / sifirlama icin sorulur). */
+    static String parentPin(Context c) {
+        return p(c).getString("parent_pin", "");
+    }
+
+    static void setParentPin(Context c, String pin) {
+        p(c).edit().putString("parent_pin", pin).apply();
+    }
+
     static boolean forceShare(Context c) {
         return p(c).getBoolean("force_share", false);
     }
