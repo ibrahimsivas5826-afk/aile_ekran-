@@ -7,5 +7,6 @@ public class App extends Application {
     public void onCreate() {
         super.onCreate();
         CrashHandler.install(this);
+        Config.dropLegacyChildPin(this);
     }
 }

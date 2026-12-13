@@ -178,7 +178,7 @@ public class UnlockService extends Service {
             // Birkaç dakikada bir ev Wi-Fi'ında ebeveyni ara: Tailscale kapansa bile evde bağlı kalsın.
             if (n++ % 20 == 0) Lan.kick(this);
             try {
-                Net.get(this, "/ping", 8000);
+                Config.applyPingReply(this, Net.get(this, "/ping?pv=" + Config.pinTag(this), 8000));
             } catch (Exception ignored) {
                 // ulaşılamadı: Net kendisi diğer yolu (Wi-Fi / Tailscale) denedi; bir sonraki turda tekrar
             }

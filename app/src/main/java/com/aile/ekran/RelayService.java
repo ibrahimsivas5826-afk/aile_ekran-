@@ -67,6 +67,8 @@ public class RelayService extends Service {
         /** Ekran paylasimi en son neden/ne zaman kapandi (cocuk telefonu bildirir). */
         volatile String stopWhy = "";
         volatile long stopAt = 0;
+        /** Çocuk telefonunun elindeki PIN özetinin etiketi (ebeveynin PIN'i ona ulaştı mı diye). */
+        volatile String pinTag = "";
         final ArrayList<String> events = new ArrayList<String>();
     }
 
@@ -367,9 +369,13 @@ public class RelayService extends Service {
                             d.stopAt = System.currentTimeMillis();
                         } catch (Exception ignored) {
                         }
+                    } else if (kv.startsWith("pv=")) {
+                        d.pinTag = kv.substring(3);
                     }
                 }
-                text(out, 200, "ok");
+                // Ebeveynin PIN'i (tuzlu özet) çocuk telefonuna burada gider; PIN yoksa "pin=" boş gider
+                // ve çocuk telefonundaki PIN de kalkar. Eski çocuk uygulamaları gövdeyi okumaz.
+                text(out, 200, "ok\npin=" + Config.pinSync(this));
 
             } else if (path.equals("/frame") && method.equals("GET")) {
                 long since = 0;
@@ -496,6 +502,7 @@ public class RelayService extends Service {
                     dj.put("last_unlock", d.lastUnlock);
                     dj.put("watching", now - d.watchSeen < 8000);
                     dj.put("stop_why", d.stopWhy);
+                    dj.put("pin_ok", Config.pinTag(this).equals(d.pinTag));
                     dj.put("stop_ago", d.stopAt == 0 ? -1 : (System.currentTimeMillis() - d.stopAt) / 1000);
                     arr.put(dj);
                 }
@@ -503,6 +510,7 @@ public class RelayService extends Service {
                 for (java.util.Map.Entry<String, Long> e : rejected.entrySet()) {
                     if (now - e.getValue() < 5 * 60 * 1000) rej.put(e.getKey());
                 }
+                o.put("pin_set", Config.hasPin(this));
                 o.put("child_online", anyOnline);
                 o.put("last_unlock", latestUnlock);
                 o.put("devices", arr);

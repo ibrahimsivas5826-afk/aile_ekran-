@@ -40,6 +40,7 @@ Tek APK iki iş yapar: ilk açılışta "çocuğun telefonu" ya da "benim telefo
    - Yeşil = bağlı, gri = bağlı değil (ne zaman görüldüğü yazar), **kırmızı = o telefonda kod yanlış girilmiş**.
    - Bir telefona dokun → o telefonun ekranı. **"Hepsini birlikte izle"** → bağlı telefonların ekranları yan yana. Uzun bas → listeden kaldır.
 4. "Arama kayıtlarını gör": hangi telefondan kimin ne zaman arandığı.
+5. **Ebeveyn PIN'i (tek yerden):** ana ekrandaki "Ebeveyn PIN'i" kartında 4-8 rakamlık PIN'i bir kez belirle. Bağlı bütün çocuk telefonlarına birkaç saniyede kendiliğinden gider (her telefonu tek tek açmana gerek yok; PIN'i sonradan değiştirince de hepsine gider). "Telefonlar" listesinde her telefonun altında "PIN: bu telefona ulaştı" yazar. Çocuk telefonlarında PIN şunları korur: **uygulamaya girmek** (PIN'siz sadece "Ekran paylaşımını başlat" yapılabilir), ekran paylaşımını durdurmak, yeniden eşleştirmek, baştan kurmak ve zorunlu modu kapatmak. Uygulamadan çıkıp 1 dakikadan fazla sonra dönülürse PIN yeniden sorulur; art arda 5 yanlış denemede 5 dakika beklenir. PIN çocuk telefonuna düz yazı olarak değil, tuzlu özet olarak gider. PIN'i kaldırırsan kilitler de her yerde kalkar.
 
 ## 4) Her çocuk telefonu
 1. Dartex Aile Ekranı'nı aç → **"ÇOCUĞUN telefonu (izlenecek)"**.
