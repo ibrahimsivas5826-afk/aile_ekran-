@@ -757,7 +757,7 @@ public class MainActivity extends Activity {
                 nowOnline.add(n);
             }
             long ago = d.optLong("seen_ago", -1);
-            sig.append(n).append(on).append(d.optBoolean("sharing")).append(d.optString("last_unlock"))
+            sig.append(n).append(on).append(d.optBoolean("sharing")).append(d.optString("last_unlock")).append(d.optString("stop_why"))
                     .append(on ? 0 : ago / 60).append('|');
         }
         for (int i = 0; i < rej.length(); i++) sig.append("R").append(rej.optString(i)).append('|');
@@ -805,6 +805,12 @@ public class MainActivity extends Activity {
                         : ago < 3600 ? " (" + (ago / 60) + " dk önce görüldü)"
                         : " (" + (ago / 3600) + " sa önce görüldü)");
                 sub = "Bağlı değil" + when;
+            }
+            String why = d.optString("stop_why", "");
+            long stopAgo = d.optLong("stop_ago", -1);
+            if (!why.isEmpty() && stopAgo >= 0 && stopAgo < 6 * 3600) {
+                sub += "\nSon kapanma (" + (stopAgo < 60 ? "az önce" : stopAgo < 3600
+                        ? (stopAgo / 60) + " dk önce" : (stopAgo / 3600) + " sa önce") + "): " + why;
             }
             devList.addView(deviceRow(n, online ? "green" : "gray", sub, true));
         }

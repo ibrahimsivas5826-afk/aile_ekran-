@@ -58,6 +58,7 @@ public class CaptureService extends Service {
     private Bitmap lastBmp;
     private long lastGrab = 0;
     private int curW, curH, dpi;
+    private long startedAt = 0;
     private final ExecutorService uploader = Executors.newSingleThreadExecutor();
     private final AtomicBoolean busy = new AtomicBoolean(false);
 
@@ -91,6 +92,8 @@ public class CaptureService extends Service {
             projection.registerCallback(new MediaProjection.Callback() {
                 @Override
                 public void onStop() {
+                    // Android paylasimi kendisi kapatti (kilit, ekran kapanmasi, sistem vb.): nedenini kaydet.
+                    if (!userStopped) reportStop("sistem kapatti");
                     stopSelf();
                 }
             }, handler);
@@ -98,13 +101,56 @@ public class CaptureService extends Service {
             alive = true;
             running = true;
             userStopped = false;
+            startedAt = SystemClock.elapsedRealtime();
             acquireScreenLock();
             setupDisplay();
             new Thread(this::pollLoop, "poll").start();
         } catch (Exception e) {
+            reportStop("baslatilamadi: " + e.getClass().getSimpleName() + " " + e.getMessage());
             stopSelf();
         }
         return START_NOT_STICKY;
+    }
+
+    /**
+     * Paylasim kapandiginda o anki durumu (ekran acik mi, kilitli mi, kac sn calisti, pil, Android surumu)
+     * kisa bir yaziya cevirip ebeveyn telefonuna gonderir; boylece "neden kapaniyor" tahmin edilmez, gorulur.
+     */
+    private void reportStop(final String why) {
+        try {
+            long secs = startedAt == 0 ? 0 : (SystemClock.elapsedRealtime() - startedAt) / 1000;
+            android.os.PowerManager pm = (android.os.PowerManager) getSystemService(POWER_SERVICE);
+            android.app.KeyguardManager km = (android.app.KeyguardManager) getSystemService(KEYGUARD_SERVICE);
+            Intent bi = registerReceiver(null, new android.content.IntentFilter(Intent.ACTION_BATTERY_CHANGED));
+            int level = -1;
+            boolean charging = false;
+            if (bi != null) {
+                int l = bi.getIntExtra("level", -1), sc = bi.getIntExtra("scale", 100);
+                if (l >= 0 && sc > 0) level = l * 100 / sc;
+                int st = bi.getIntExtra("status", -1);
+                charging = st == 2 || st == 5;
+            }
+            final String txt = why
+                    + " | " + secs + " sn sonra"
+                    + " | ekran " + (pm != null && pm.isInteractive() ? "ACIK" : "KAPALI")
+                    + " | kilit " + (km != null && km.isKeyguardLocked() ? "EVET" : "hayir")
+                    + " | pil %" + level + (charging ? " sarjda" : "")
+                    + (pm != null && pm.isPowerSaveMode() ? " | pil tasarrufu ACIK" : "")
+                    + " | Android " + Build.VERSION.SDK_INT;
+            getSharedPreferences("stoplog", MODE_PRIVATE).edit()
+                    .putString("why", txt).putLong("at", System.currentTimeMillis()).apply();
+            new Thread(new Runnable() {
+                @Override
+                public void run() {
+                    try {
+                        Net.get(CaptureService.this, "/ping?why="
+                                + java.net.URLEncoder.encode(txt, "UTF-8"), 6000);
+                    } catch (Exception ignored) {
+                    }
+                }
+            }, "stopreport").start();
+        } catch (Exception ignored) {
+        }
     }
 
     private int[] targetSize() {

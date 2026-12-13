@@ -64,6 +64,9 @@ public class RelayService extends Service {
         volatile long cmdSeen = 0;
         volatile long lastUnlockTs = 0;
         volatile String lastUnlock = "";
+        /** Ekran paylasimi en son neden/ne zaman kapandi (cocuk telefonu bildirir). */
+        volatile String stopWhy = "";
+        volatile long stopAt = 0;
         final ArrayList<String> events = new ArrayList<String>();
     }
 
@@ -357,6 +360,15 @@ public class RelayService extends Service {
                 // "bağlı" durumunu taze tutmak (ekran paylaşımı açık değilse başka hiçbir istek gelmez).
                 Dev d = dev(deviceHeader);
                 d.lastSeen = now;
+                for (String kv : query.split("&")) {
+                    if (kv.startsWith("why=")) {
+                        try {
+                            d.stopWhy = java.net.URLDecoder.decode(kv.substring(4), "UTF-8");
+                            d.stopAt = System.currentTimeMillis();
+                        } catch (Exception ignored) {
+                        }
+                    }
+                }
                 text(out, 200, "ok");
 
             } else if (path.equals("/frame") && method.equals("GET")) {
@@ -483,6 +495,8 @@ public class RelayService extends Service {
                     dj.put("seen_ago", d.lastSeen == 0 ? -1 : (now - d.lastSeen) / 1000);
                     dj.put("last_unlock", d.lastUnlock);
                     dj.put("watching", now - d.watchSeen < 8000);
+                    dj.put("stop_why", d.stopWhy);
+                    dj.put("stop_ago", d.stopAt == 0 ? -1 : (System.currentTimeMillis() - d.stopAt) / 1000);
                     arr.put(dj);
                 }
                 JSONArray rej = new JSONArray();
