@@ -479,6 +479,20 @@ public class MainActivity extends Activity {
     // ---------------- çocuk: çalışırken
 
     private void buildChild() {
+        if (Config.forceShare(this) && !android.provider.Settings.canDrawOverlays(this)) {
+            LinearLayout gw = card();
+            gw.addView(warn("Zorunlu mod için bir izin eksik: \"Diğer uygulamaların üzerinde göster\". "
+                    + "Bu izin verilmezse ekran paylaşımı kapanınca telefon engellenmez."));
+            gw.addView(btnPrimary("Bu izni ver", v -> {
+                try {
+                    startActivity(new Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
+                            Uri.parse("package:" + getPackageName())));
+                } catch (Exception e) {
+                    Toast.makeText(this, "Ayar açılamadı: " + e.getMessage(), Toast.LENGTH_LONG).show();
+                }
+            }));
+            root.addView(gw);
+        }
         LinearLayout s = card();
         s.addView(title("Durum"));
         chip = new LinearLayout(this);
@@ -946,7 +960,7 @@ public class MainActivity extends Activity {
                 nowOnline.add(n);
             }
             long ago = d.optLong("seen_ago", -1);
-            sig.append(n).append(on).append(d.optBoolean("sharing")).append(d.optString("last_unlock")).append(d.optString("stop_why"))
+            sig.append(n).append(on).append(d.optBoolean("sharing")).append(d.optString("last_unlock")).append(d.optString("stop_why")).append(d.optInt("gate_ok", -1))
                     .append(pinSet).append(d.optBoolean("pin_ok"))
                     .append(on ? 0 : ago / 60).append('|');
         }
@@ -1006,6 +1020,10 @@ public class MainActivity extends Activity {
                 sub += d.optBoolean("pin_ok") ? "\nPIN: bu telefona ulaştı"
                         : (online ? "\nPIN: henüz ulaşmadı (birkaç saniye bekle; gelmezse o telefonda uygulamayı "
                         + "bu sürüme güncelle)" : "\nPIN: telefon bağlanınca gider");
+            }
+            if (d.optInt("gate_ok", -1) == 0) {
+                sub += "\n⚠ Zorunlu mod çalışmıyor (çocuk telefonunda \"Diğer uygulamaların üzerinde göster\" izni kapalı): "
+                        + "paylaşım kapanınca telefon engellenmiyor.";
             }
             devList.addView(deviceRow(n, online ? "green" : "gray", sub, true));
         }

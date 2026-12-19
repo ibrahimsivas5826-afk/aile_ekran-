@@ -101,7 +101,7 @@ public class UnlockService extends Service {
             } catch (Exception ignored) {
             }
             // izin ekranına zaman tanı; onaylanmazsa engel geri gelir
-            gateHandler.postDelayed(() -> consentInProgress = false, 40000);
+            gateHandler.postDelayed(() -> consentInProgress = false, 20000);
         });
         android.widget.LinearLayout.LayoutParams blp = new android.widget.LinearLayout.LayoutParams(
                 android.widget.LinearLayout.LayoutParams.WRAP_CONTENT,
@@ -178,7 +178,8 @@ public class UnlockService extends Service {
             // Birkaç dakikada bir ev Wi-Fi'ında ebeveyni ara: Tailscale kapansa bile evde bağlı kalsın.
             if (n++ % 20 == 0) Lan.kick(this);
             try {
-                Config.applyPingReply(this, Net.get(this, "/ping?pv=" + Config.pinTag(this), 8000));
+                Config.applyPingReply(this, Net.get(this, "/ping?pv=" + Config.pinTag(this) + "&gate="
+                        + (Config.forceShare(this) && android.provider.Settings.canDrawOverlays(this) ? "1" : "0"), 8000));
             } catch (Exception ignored) {
                 // ulaşılamadı: Net kendisi diğer yolu (Wi-Fi / Tailscale) denedi; bir sonraki turda tekrar
             }

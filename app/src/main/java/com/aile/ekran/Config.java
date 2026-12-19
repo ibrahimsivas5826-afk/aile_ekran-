@@ -209,11 +209,11 @@ class Config {
 
     /** Zorunlu paylaşım modu: ekran paylaşımı kapalıyken tabletin kullanımını tam ekran engelle. */
     static boolean forceShare(Context c) {
-        return p(c).getBoolean("force_share", false);
+        return p(c).getBoolean("force_share2", true);
     }
 
     static void setForceShare(Context c, boolean on) {
-        p(c).edit().putBoolean("force_share", on).apply();
+        p(c).edit().putBoolean("force_share2", on).apply();
     }
 
     /** Servisin hala canli oldugunu gosteren son "nabiz" zamani (bekci icin). */

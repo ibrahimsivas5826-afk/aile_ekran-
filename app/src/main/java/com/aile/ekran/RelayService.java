@@ -66,6 +66,10 @@ public class RelayService extends Service {
         volatile String lastUnlock = "";
         /** Ekran paylasimi en son neden/ne zaman kapandi (cocuk telefonu bildirir). */
         volatile String stopWhy = "";
+        /** Cocuk telefonunda zorunlu mod gercekten calisiyor mu (1), calismiyor mu (0), bilinmiyor (-1). */
+        volatile int gateOk = -1;
+        /** Bir onceki kontrolde paylasim aciksa true (kapaninca bildirim icin). */
+        boolean wasSharing = false;
         volatile long stopAt = 0;
         /** Çocuk telefonunun elindeki PIN özetinin etiketi (ebeveynin PIN'i ona ulaştı mı diye). */
         volatile String pinTag = "";
@@ -194,6 +198,52 @@ public class RelayService extends Service {
         hbHandler.post(hbRunnable);
         hbHandler.postDelayed(tsWatch, 3000);
         KeepAlive.schedule(this);
+        shareWatch.postDelayed(shareWatchRun, 5000);
+    }
+
+    // Cocuk telefonu hala bagliyken ekran paylasimi acikken kapanirsa ebeveyne hemen bildirim gonder.
+    private final android.os.Handler shareWatch = new android.os.Handler(android.os.Looper.getMainLooper());
+    private final Runnable shareWatchRun = new Runnable() {
+        @Override
+        public void run() {
+            try {
+                long now = System.currentTimeMillis();
+                for (java.util.Map.Entry<String, Dev> e : devices.entrySet()) {
+                    Dev d = e.getValue();
+                    boolean sharing = d.cmdSeen > 0 && now - d.cmdSeen < 10000;
+                    boolean connected = d.lastSeen > 0 && now - d.lastSeen < 40000;
+                    if (d.wasSharing && !sharing && connected) {
+                        notifyShareStopped(e.getKey(), d);
+                    }
+                    d.wasSharing = sharing;
+                }
+            } catch (Exception ignored) {
+            }
+            if (running) shareWatch.postDelayed(this, 5000);
+        }
+    };
+
+    private void notifyShareStopped(String deviceName, Dev d) {
+        NotificationManager nm = (NotificationManager) getSystemService(NOTIFICATION_SERVICE);
+        if (nm.getNotificationChannel(ALERT) == null) {
+            nm.createNotificationChannel(new NotificationChannel(
+                    ALERT, "Çocuğun telefonu açıldı", NotificationManager.IMPORTANCE_HIGH));
+        }
+        Intent i = new Intent(this, ViewerActivity.class);
+        i.putExtra(ViewerActivity.EXTRA_DEVICE, deviceName);
+        i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+        PendingIntent pi = PendingIntent.getActivity(this, deviceName.hashCode() + 1, i,
+                PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT);
+        String why = (d.stopWhy != null && !d.stopWhy.isEmpty()
+                && System.currentTimeMillis() - d.stopAt < 60000) ? d.stopWhy : "";
+        Notification n = new Notification.Builder(this, ALERT)
+                .setSmallIcon(R.drawable.ic_app)
+                .setContentTitle(deviceName + " ekran paylaşımını kapattı")
+                .setContentText(why.isEmpty() ? "Telefon hâlâ bağlı, ama ekranı artık görünmüyor." : why)
+                .setContentIntent(pi)
+                .setAutoCancel(true)
+                .build();
+        nm.notify(nid.incrementAndGet(), n);
     }
 
     private void acceptLoop() {
@@ -363,7 +413,9 @@ public class RelayService extends Service {
                 Dev d = dev(deviceHeader);
                 d.lastSeen = now;
                 for (String kv : query.split("&")) {
-                    if (kv.startsWith("why=")) {
+                    if (kv.startsWith("gate=")) {
+                        d.gateOk = kv.endsWith("1") ? 1 : 0;
+                    } else if (kv.startsWith("why=")) {
                         try {
                             d.stopWhy = java.net.URLDecoder.decode(kv.substring(4), "UTF-8");
                             d.stopAt = System.currentTimeMillis();
@@ -502,6 +554,7 @@ public class RelayService extends Service {
                     dj.put("last_unlock", d.lastUnlock);
                     dj.put("watching", now - d.watchSeen < 8000);
                     dj.put("stop_why", d.stopWhy);
+                    dj.put("gate_ok", d.gateOk);
                     dj.put("pin_ok", Config.pinTag(this).equals(d.pinTag));
                     dj.put("stop_ago", d.stopAt == 0 ? -1 : (System.currentTimeMillis() - d.stopAt) / 1000);
                     arr.put(dj);
