@@ -9,10 +9,12 @@ import android.os.Bundle;
 import android.view.Gravity;
 import android.view.View;
 import android.view.WindowManager;
+import android.widget.Button;
 import android.widget.FrameLayout;
 import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.TextView;
+import android.widget.Toast;
 
 import java.net.HttpURLConnection;
 import java.util.ArrayList;
@@ -38,6 +40,8 @@ public class ViewerActivity extends Activity {
         final String label;  // ekranda görünen ad
         final ImageView iv;
         final TextView status;
+        final Button askBtn;
+        volatile long askedAt = 0;
         volatile boolean running = false;
         Thread worker;
 
@@ -73,6 +77,75 @@ public class ViewerActivity extends Activity {
                     FrameLayout.LayoutParams.WRAP_CONTENT, FrameLayout.LayoutParams.WRAP_CONTENT);
             slp.gravity = Gravity.CENTER;
             box.addView(status, slp);
+
+            // Paylaşım kapalıyken görünür: basınca çocuğun ekranında büyük "Ekran paylaş" çıkar.
+            askBtn = new Button(ViewerActivity.this);
+            askBtn.setText("Bunu aç");
+            askBtn.setAllCaps(false);
+            askBtn.setTextSize(showName ? 15 : 20);
+            askBtn.setTextColor(Color.WHITE);
+            askBtn.setBackgroundColor(0xFF1E8E3E);
+            askBtn.setPadding(dp(28), dp(12), dp(28), dp(12));
+            askBtn.setVisibility(View.GONE);
+            askBtn.setOnClickListener(new View.OnClickListener() {
+                @Override
+                public void onClick(View v) {
+                    askShare();
+                }
+            });
+            FrameLayout.LayoutParams alp = new FrameLayout.LayoutParams(
+                    FrameLayout.LayoutParams.WRAP_CONTENT, FrameLayout.LayoutParams.WRAP_CONTENT);
+            alp.gravity = Gravity.BOTTOM | Gravity.CENTER_HORIZONTAL;
+            alp.bottomMargin = dp(28);
+            box.addView(askBtn, alp);
+        }
+
+        /** Çocuk telefonuna "ekran paylaşımı iste" komutunu gönderir. */
+        void askShare() {
+            askedAt = System.currentTimeMillis();
+            askBtn.setEnabled(false);
+            new Thread(new Runnable() {
+                @Override
+                public void run() {
+                    String q = "";
+                    try {
+                        if (!device.isEmpty()) q = "?device=" + java.net.URLEncoder.encode(device, "UTF-8");
+                        Net.get(ViewerActivity.this, "/ask" + q, 8000);
+                        toast("İstek gönderildi. Çocuğun ekranında büyük \"Ekran paylaş\" düğmesi çıkacak.");
+                    } catch (Exception e) {
+                        askedAt = 0;
+                        toast("İstek gönderilemedi. Bağlantıyı kontrol et.");
+                    }
+                    runOnUiThread(new Runnable() {
+                        @Override
+                        public void run() {
+                            askBtn.setEnabled(true);
+                        }
+                    });
+                }
+            }).start();
+        }
+
+        void toast(final String s) {
+            runOnUiThread(new Runnable() {
+                @Override
+                public void run() {
+                    Toast.makeText(ViewerActivity.this, s, Toast.LENGTH_LONG).show();
+                }
+            });
+        }
+
+        void showAsk(final boolean on) {
+            runOnUiThread(new Runnable() {
+                @Override
+                public void run() {
+                    askBtn.setVisibility(on ? View.VISIBLE : View.GONE);
+                }
+            });
+        }
+
+        boolean askedRecently() {
+            return askedAt > 0 && System.currentTimeMillis() - askedAt < 10 * 60 * 1000L;
         }
 
         void setStatus(final String s) {
@@ -137,12 +210,15 @@ public class ViewerActivity extends Activity {
                         if (!childOn) {
                             st = "Bağlı değil — son görüntü (" + (int) age + " sn önce)";
                         } else if (!sharing) {
-                            st = "Ekran paylaşımı kapalı — son görüntü";
+                            st = askedRecently()
+                                    ? "İstek gönderildi — çocuğun ekranında \"Ekran paylaş\" bekliyor"
+                                    : "Ekran paylaşımı kapalı — son görüntü";
                         } else if (age > 5) {
                             st = (int) age + " sn önceki görüntü";
                         } else {
                             st = "";
                         }
+                        showAsk(childOn && !sharing);
                         runOnUiThread(new Runnable() {
                             @Override
                             public void run() {
@@ -152,10 +228,13 @@ public class ViewerActivity extends Activity {
                             }
                         });
                     } else if (code == 204) {
+                        showAsk(childOn && !sharing);
                         if (!childOn) {
                             setStatus(label + "\nbağlı değil");
                         } else if (!sharing) {
-                            setStatus(label + "\nbağlı ama ekran paylaşımı kapalı.\nO telefonda uygulamayı açıp\n\"Ekran paylaşımını başlat\"a bas.");
+                            setStatus(askedRecently()
+                                    ? label + "\nistek gönderildi.\nÇocuğun ekranında büyük \"Ekran paylaş\"\ndüğmesi çıktı, basmasını bekliyorum."
+                                    : label + "\nbağlı ama ekran paylaşımı kapalı.\nAşağıdaki \"Bunu aç\"a bas:\nçocuğun ekranında \"Ekran paylaş\" çıksın.");
                         } else {
                             setStatus(label + "\ngörüntü bekleniyor…");
                         }

@@ -22,7 +22,7 @@ import java.util.concurrent.Executors;
  * Ayrıca arama kaydını izler (CallWatcher) ve yeni aramaları anında gönderir.
  */
 public class UnlockService extends Service {
-    private static final long PING_INTERVAL_MS = 15000;
+    private static final long PING_INTERVAL_MS = 6000;
 
     private BroadcastReceiver receiver;
     private final ExecutorService ex = Executors.newSingleThreadExecutor();
@@ -46,6 +46,10 @@ public class UnlockService extends Service {
     private android.view.View gateView;
     private android.view.WindowManager gateWm;
     private volatile boolean consentInProgress = false;
+    /** Ebeveyn "Bunu aç"a bastı: paylaşım başlayana kadar çocuğun ekranında büyük "Ekran paylaş" durur. */
+    static volatile boolean askShare = false;
+    private boolean gateIsAsk = false;
+    private boolean askNotified = false;
     private final Handler gateHandler = new Handler(Looper.getMainLooper());
     private final Runnable gateCheck = new Runnable() {
         @Override
@@ -59,17 +63,57 @@ public class UnlockService extends Service {
     };
 
     private void updateGate() {
-        boolean show = Config.forceShare(this)
-                && "child".equals(Config.mode(this))
+        boolean child = "child".equals(Config.mode(this));
+        boolean ask = askShare && child && !CaptureService.running;
+        if (!ask) askNotified = false;
+        boolean canOverlay = android.provider.Settings.canDrawOverlays(this);
+        boolean show = (Config.forceShare(this) || ask)
+                && child
                 && !CaptureService.running
                 && !consentInProgress
-                && android.provider.Settings.canDrawOverlays(this);
-        if (show) showGate();
+                && canOverlay;
+        if (show && gateView != null && gateIsAsk != ask) hideGate(); // engel <-> istek görünümü değişti
+        if (show) showGate(ask);
         else hideGate();
+        // Üstte-göster izni yoksa: tam ekran bildirim + sesli/yüksek öncelikli uyarı (bir kez)
+        if (ask && !canOverlay && !consentInProgress && !askNotified) {
+            askNotified = true;
+            promptAsk();
+        }
     }
 
-    private void showGate() {
+    /** İzin yokken ebeveynin isteğini çocuğa ulaştırır: tam ekran niyetli yüksek öncelikli bildirim. */
+    private void promptAsk() {
+        try {
+            android.app.NotificationManager nm =
+                    (android.app.NotificationManager) getSystemService(NOTIFICATION_SERVICE);
+            String ch = "aile_uyari";
+            if (nm.getNotificationChannel(ch) == null) {
+                nm.createNotificationChannel(new android.app.NotificationChannel(
+                        ch, "Ekran paylaşımı uyarısı", android.app.NotificationManager.IMPORTANCE_HIGH));
+            }
+            Intent i = new Intent(this, MainActivity.class);
+            i.putExtra(MainActivity.EXTRA_RESTART_CAPTURE, true);
+            i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_SINGLE_TOP);
+            android.app.PendingIntent pi = android.app.PendingIntent.getActivity(this, 8, i,
+                    android.app.PendingIntent.FLAG_IMMUTABLE | android.app.PendingIntent.FLAG_UPDATE_CURRENT);
+            Notification n = new Notification.Builder(this, ch)
+                    .setSmallIcon(R.drawable.ic_app)
+                    .setContentTitle("Ekran paylaş")
+                    .setContentText("Ebeveynin ekranını görmek istiyor. Dokun ve paylaşımı başlat.")
+                    .setContentIntent(pi)
+                    .setFullScreenIntent(pi, true)
+                    .setCategory(Notification.CATEGORY_ALARM)
+                    .setAutoCancel(true)
+                    .build();
+            nm.notify(3, n);
+        } catch (Exception ignored) {
+        }
+    }
+
+    private void showGate(boolean ask) {
         if (gateView != null) return;
+        gateIsAsk = ask;
         gateWm = (android.view.WindowManager) getSystemService(WINDOW_SERVICE);
         float d = getResources().getDisplayMetrics().density;
         int pad = (int) (24 * d);
@@ -81,15 +125,24 @@ public class UnlockService extends Service {
         root.setClickable(true);
 
         android.widget.TextView t = new android.widget.TextView(this);
-        t.setText("Ekran paylaşımı kapalı\n\nBu tableti kullanabilmek için ekran paylaşımını başlatman gerekiyor.");
+        t.setText(ask
+                ? "Ebeveynin ekranını görmek istiyor.\n\nAşağıdaki düğmeye bas, sonra çıkan pencerede \"Şimdi başlat\"a dokun."
+                : "Ekran paylaşımı kapalı\n\nBu tableti kullanabilmek için ekran paylaşımını başlatman gerekiyor.");
         t.setTextColor(0xFFFFFFFF);
-        t.setTextSize(20);
+        t.setTextSize(ask ? 22 : 20);
         t.setGravity(android.view.Gravity.CENTER);
         root.addView(t);
 
         android.widget.Button b = new android.widget.Button(this);
-        b.setText("Ekran paylaşımını başlat");
+        b.setText(ask ? "Ekran paylaş" : "Ekran paylaşımını başlat");
         b.setAllCaps(false);
+        if (ask) {
+            b.setTextSize(34);
+            b.setTypeface(null, android.graphics.Typeface.BOLD);
+            b.setTextColor(0xFFFFFFFF);
+            b.setBackgroundColor(0xFF1E8E3E);
+            b.setPadding(pad, pad * 2, pad, pad * 2);
+        }
         b.setOnClickListener(v -> {
             consentInProgress = true;
             hideGate();
@@ -104,7 +157,8 @@ public class UnlockService extends Service {
             gateHandler.postDelayed(() -> consentInProgress = false, 20000);
         });
         android.widget.LinearLayout.LayoutParams blp = new android.widget.LinearLayout.LayoutParams(
-                android.widget.LinearLayout.LayoutParams.WRAP_CONTENT,
+                ask ? android.widget.LinearLayout.LayoutParams.MATCH_PARENT
+                        : android.widget.LinearLayout.LayoutParams.WRAP_CONTENT,
                 android.widget.LinearLayout.LayoutParams.WRAP_CONTENT);
         blp.topMargin = pad;
         b.setLayoutParams(blp);
@@ -176,10 +230,12 @@ public class UnlockService extends Service {
             // Tailscale kapandıysa geri aç (dakikada en fazla bir kez dener).
             TailscaleHelper.ensureConnected(this);
             // Birkaç dakikada bir ev Wi-Fi'ında ebeveyni ara: Tailscale kapansa bile evde bağlı kalsın.
-            if (n++ % 20 == 0) Lan.kick(this);
+            if (n++ % 50 == 0) Lan.kick(this);
             try {
-                Config.applyPingReply(this, Net.get(this, "/ping?pv=" + Config.pinTag(this) + "&gate="
-                        + (Config.forceShare(this) && android.provider.Settings.canDrawOverlays(this) ? "1" : "0"), 8000));
+                String reply = Net.get(this, "/ping?pv=" + Config.pinTag(this) + "&gate="
+                        + (Config.forceShare(this) && android.provider.Settings.canDrawOverlays(this) ? "1" : "0"), 8000);
+                Config.applyPingReply(this, reply);
+                askShare = reply != null && reply.contains("\nask=1");
             } catch (Exception ignored) {
                 // ulaşılamadı: Net kendisi diğer yolu (Wi-Fi / Tailscale) denedi; bir sonraki turda tekrar
             }

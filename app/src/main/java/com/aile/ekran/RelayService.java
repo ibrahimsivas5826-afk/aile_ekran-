@@ -71,6 +71,8 @@ public class RelayService extends Service {
         /** Bir onceki kontrolde paylasim aciksa true (kapaninca bildirim icin). */
         boolean wasSharing = false;
         volatile long stopAt = 0;
+        /** Ebeveyn "Bunu aç"a bastığı an (0 = istek yok). Çocuk paylaşımı başlatana kadar çocuğa "ask=1" gider. */
+        volatile long askAt = 0;
         /** Çocuk telefonunun elindeki PIN özetinin etiketi (ebeveynin PIN'i ona ulaştı mı diye). */
         volatile String pinTag = "";
         final ArrayList<String> events = new ArrayList<String>();
@@ -407,6 +409,25 @@ public class RelayService extends Service {
                 rejected.remove(normDevice(name));
                 text(out, 200, "ok");
 
+            } else if (path.equals("/ask")) {
+                // Ebeveyn "Bunu aç"a basti: çocuk telefonunun ekranında büyük "Ekran paylaş" çıksın.
+                String deviceParam = "";
+                for (String kv : query.split("&")) {
+                    if (kv.startsWith("device=")) {
+                        try {
+                            deviceParam = java.net.URLDecoder.decode(kv.substring(7), "UTF-8");
+                        } catch (Exception ignored) {
+                        }
+                    }
+                }
+                Dev d = deviceParam.isEmpty() ? mostRecentDevice() : devices.get(normDevice(deviceParam));
+                if (d == null) {
+                    text(out, 404, "cihaz yok");
+                } else {
+                    d.askAt = now;
+                    text(out, 200, "ok");
+                }
+
             } else if (path.equals("/ping")) {
                 // Çocuk telefonu ekran paylaşımı kapalıyken de ~15 sn'de bir buraya uğrar; tek amacı
                 // "bağlı" durumunu taze tutmak (ekran paylaşımı açık değilse başka hiçbir istek gelmez).
@@ -427,7 +448,8 @@ public class RelayService extends Service {
                 }
                 // Ebeveynin PIN'i (tuzlu özet) çocuk telefonuna burada gider; PIN yoksa "pin=" boş gider
                 // ve çocuk telefonundaki PIN de kalkar. Eski çocuk uygulamaları gövdeyi okumaz.
-                text(out, 200, "ok\npin=" + Config.pinSync(this));
+                boolean askPending = d.askAt > 0 && d.cmdSeen < d.askAt && now - d.askAt < 10 * 60 * 1000L;
+                text(out, 200, "ok\npin=" + Config.pinSync(this) + "\nask=" + (askPending ? "1" : "0"));
 
             } else if (path.equals("/frame") && method.equals("GET")) {
                 long since = 0;
