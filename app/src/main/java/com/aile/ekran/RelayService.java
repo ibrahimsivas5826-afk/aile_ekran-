@@ -70,6 +70,9 @@ public class RelayService extends Service {
         volatile int gateOk = -1;
         /** Bir onceki kontrolde paylasim aciksa true (kapaninca bildirim icin). */
         boolean wasSharing = false;
+        /** Paylasim kapandi diye bekleyen uyari: kapanma ani (0 = bekleyen yok) ve son uyari zamani. */
+        long lostAt = 0;
+        long lastStopNotif = 0;
         volatile long stopAt = 0;
         /** Ebeveyn "Bunu aç"a bastığı an (0 = istek yok). Çocuk paylaşımı başlatana kadar çocuğa "ask=1" gider. */
         volatile long askAt = 0;
@@ -214,7 +217,17 @@ public class RelayService extends Service {
                     Dev d = e.getValue();
                     boolean sharing = d.cmdSeen > 0 && now - d.cmdSeen < 10000;
                     boolean connected = d.lastSeen > 0 && now - d.lastSeen < 40000;
-                    if (d.wasSharing && !sharing && connected) {
+                    // Ag kisa sure kesilip gelince (paylasim "kapandi-acildi" diye titrer) 50 bildirim
+                    // yagmasin: uyari ancak kapali hal 30 sn surerse ve son uyariden en az 5 dk sonra gelir.
+                    if (sharing) {
+                        d.lostAt = 0;
+                    } else if (d.wasSharing && d.lostAt == 0) {
+                        d.lostAt = now;
+                    }
+                    if (!sharing && d.lostAt > 0 && connected
+                            && now - d.lostAt >= 30000 && now - d.lastStopNotif >= 5 * 60 * 1000L) {
+                        d.lastStopNotif = now;
+                        d.lostAt = 0;
                         notifyShareStopped(e.getKey(), d);
                     }
                     d.wasSharing = sharing;
@@ -245,7 +258,7 @@ public class RelayService extends Service {
                 .setContentIntent(pi)
                 .setAutoCancel(true)
                 .build();
-        nm.notify(nid.incrementAndGet(), n);
+        nm.notify(2000 + Math.abs(deviceName.hashCode() % 1000), n);
     }
 
     private void acceptLoop() {
@@ -623,7 +636,7 @@ public class RelayService extends Service {
                 .setContentIntent(pi)
                 .setAutoCancel(true)
                 .build();
-        nm.notify(nid.incrementAndGet(), n);
+        nm.notify(3000 + Math.abs(deviceName.hashCode() % 1000), n);
     }
 
     @Override
